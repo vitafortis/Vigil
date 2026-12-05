@@ -4,7 +4,7 @@
 
 	/**
 	 * The last checks, oldest on the left. Height is a second signal besides color (red and green
-	 * look alike to many): down is full height, failing a little less, up and maintenance shorter,
+	 * look alike to many): down is full height, failing and partial a little less, up and maintenance shorter,
 	 * an empty slot a stub.
 	 */
 	let { beats, slots = 40, class: cls = '' }: { beats: Beat[]; slots?: number; class?: string } = $props();
@@ -13,9 +13,10 @@
 		0: 'h-full tick-down',
 		1: 'h-[70%] tick-up',
 		2: 'h-[85%] tick-pending',
-		3: 'h-[70%] tick-maintenance'
+		3: 'h-[70%] tick-maintenance',
+		4: 'h-[85%] tick-partial'
 	} as const;
-	const word = { 0: 'Down', 1: 'Up', 2: 'Failing', 3: 'Maintenance' } as const;
+	const word = { 0: 'Down', 1: 'Up', 2: 'Failing', 3: 'Maintenance', 4: 'Partial' } as const;
 	let hover = $state<{ b: Beat; x: number } | null>(null);
 	let box = $state<HTMLDivElement>();
 </script>

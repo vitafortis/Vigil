@@ -54,18 +54,21 @@ export async function sendTo(ch: Pick<Channel, 'kind' | 'config' | 'name'>, s: C
 	const c = ch.config;
 	switch (ch.kind) {
 		case 'slack': {
-			if (!s.webhook) throw new Error('No webhook URL');
-			await post(s.webhook, json({ text: m.title, blocks: [{ type: 'section', text: { type: 'mrkdwn', text: slackMarkdown(m.markdown) } }] }), 'Slack');
+			const url = c.url;
+			if (!url) throw new Error('No webhook URL');
+			await post(url, json({ text: m.title, blocks: [{ type: 'section', text: { type: 'mrkdwn', text: slackMarkdown(m.markdown) } }] }), 'Slack');
 			return;
 		}
 		case 'discord': {
-			if (!s.webhook) throw new Error('No webhook URL');
+			const url = c.url;
+			if (!url) throw new Error('No webhook URL');
 			const color = m.level === 'down' ? 0xdc2626 : m.level === 'up' ? 0x16a34a : 0xd97706;
-			await post(s.webhook, json({ username: 'Vigil', embeds: [{ title: m.title.slice(0, 256), description: m.markdown.slice(0, 4000), color }] }), 'Discord');
+			await post(url, json({ username: 'Vigil', embeds: [{ title: m.title.slice(0, 256), description: m.markdown.slice(0, 4000), color }] }), 'Discord');
 			return;
 		}
 		case 'teams': {
-			if (!s.webhook) throw new Error('No webhook URL');
+			const url = c.url;
+			if (!url) throw new Error('No webhook URL');
 			const card = {
 				type: 'AdaptiveCard',
 				$schema: 'http://adaptivecards.io/schemas/adaptive-card.json',
@@ -75,7 +78,7 @@ export async function sendTo(ch: Pick<Channel, 'kind' | 'config' | 'name'>, s: C
 					{ type: 'TextBlock', text: m.markdown, wrap: true }
 				]
 			};
-			await post(s.webhook, json({ type: 'message', attachments: [{ contentType: 'application/vnd.microsoft.card.adaptive', content: card }] }), 'Teams');
+			await post(url, json({ type: 'message', attachments: [{ contentType: 'application/vnd.microsoft.card.adaptive', content: card }] }), 'Teams');
 			return;
 		}
 		case 'email': {

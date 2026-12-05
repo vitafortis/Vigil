@@ -1,4 +1,5 @@
 import { error } from '@sveltejs/kit';
+import { projectMembers } from '#lib/monitors.ts';
 import { channelsFor } from '#lib/routing.ts';
 import { getMonitor, getSettings, getSource, listChannels, listMonitors, listRules, monitorEvents, recentBeats, uptimeFor } from '#lib/server/store.ts';
 import { activeWindowsFor } from '#lib/server/views.ts';
@@ -19,6 +20,7 @@ export const load: PageServerLoad = ({ params }) => {
 		source: m.sourceId ? (getSource(m.sourceId) ?? null) : null,
 		dependsOn: all.filter((x) => m.dependsOn.includes(x.id)).map(pick),
 		dependents: all.filter((x) => x.dependsOn.includes(m.id)).map(pick),
+		containers: m.kind === 'arcane-project' ? projectMembers(m, all).map((x) => ({ ...pick(x), ignored: x.ignored })) : [],
 		cause: m.causeId ? (all.find((x) => x.id === m.causeId) ?? null) : null,
 		windows: activeWindowsFor(m),
 		notifies: channelsFor(m, listRules(), channels).map((c) => ({ id: c.id, name: c.name, kind: c.kind })),

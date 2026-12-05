@@ -20,7 +20,8 @@
 
 - **Discovery from Pangolin** (Cloud or self-hosted, through its Integration API): every **resource**, judged by Pangolin's own target health checks and site tunnel, and by checking its public address from here, the way a visitor would. Every **site** (Newt tunnel) too.
 - **Discovery from Arcane** (3.0+): every **environment** (Docker host) and its **containers**: down when stopped, restarting, paused, or unhealthy by their Docker healthcheck. Label a container `vigil.ignore=true` to skip it, or `vigil.tags=media,critical` to tag it. Containers are matched by name, so recreating one keeps its history.
-- **Kept in step**: new things are watched at the next sync (or wait for you to say watch or ignore), ignored ones stay ignored, and ones that disappear are set aside for you to delete. Skip names with patterns (`*-backup`).
+- **Compose projects**: a project of two or more containers gets a monitor of its own: **up**, **partial** (*2 of 4 up*) or **down**, with its own history and a place on status pages. Its containers fold under it on the Monitors page, and when one goes down you get one alert, about the project. Ignore a project to ignore all its containers, including ones added later, or skip it with `project:name`.
+- **Kept in step**: new things are watched at the next sync (or wait for you to say watch or ignore), ignored ones stay ignored, and ones that disappear are set aside for you to delete. Skip names with patterns (`*-backup`, `project:test-*`).
 - **One outage, one alert**: containers depend on their environment and on reaching Arcane. Pangolin resources depend on their site and on the container their target points at, matched by container name, alias, address or published port. Your own monitors can depend on anything. When something goes down, whatever went down *because* of it is listed under it, not sent separately, and alerts wait a few seconds so they go out together. If the server running Arcane and Newt dies, you get one message naming the Arcane connection and the tunnel, with every container and resource behind them listed. You get one recovery when it's back.
 - **Checks of your own**: HTTP(S) with method, headers, body, accepted status codes, keyword (or its absence), JSON value, redirects and TLS options; TCP ports; ping; DNS records (any type, any resolver, expected value). **Try it** before saving.
 - **Certificates**: every HTTPS check reads the certificate and warns before it expires.
@@ -32,7 +33,7 @@
 - **Status pages**: public pages at `/status/<name>` for the people who use your services. They show what's up, 90 days of daily uptime, planned maintenance and recent outages, and nothing else from Vigil.
 - **Heartbeat**: Vigil pings a dead man's switch (healthchecks.io, Uptime Kuma push, Cronitor) every minute, so you hear about it when Vigil itself, or the machine it runs on, stops.
 - **Sign-in your way**: a local admin, single sign-on with any OpenID Connect provider, or your reverse proxy's forward auth, with rules for **admins**, **members** (monitors, maintenance, status pages) and **viewers**.
-- **Encrypted secrets**: API keys, webhook URLs, tokens and passwords are sealed with AES-256-GCM and never sent back to the browser.
+- **Encrypted secrets**: API keys, tokens and passwords are sealed with AES-256-GCM and never sent back to the browser.
 - **⌘K** finds any monitor or page. **Light and dark**, phone-friendly, on the same design system as Orbital, Wharf, Coffer, Atrium and Saga, in amber (hue 75).
 
 ## Run it
@@ -69,7 +70,7 @@ In Arcane: **Settings → API Keys → Create**. In Vigil: Arcane's address and 
 | Variable | |
 | --- | --- |
 | `VIGIL_DATA_DIR` | Database and key file. `/data` in the image. |
-| `VIGIL_SECRET_KEY` | Master key for stored secrets. Unset: a random key in `$VIGIL_DATA_DIR/secret.key`. |
+| `VIGIL_SECRET_KEY` | Master key for stored secrets, e.g. from `openssl rand -hex 32`. Unset: a random key in `$VIGIL_DATA_DIR/secret.key`. Changing it makes stored secrets unreadable. |
 | `VIGIL_ADMIN_EMAIL`, `VIGIL_ADMIN_PASSWORD` | Create the admin on start instead of in the setup screen. |
 | `VIGIL_AUTH=disabled` | No sign-in at all. Only on a fully trusted network. |
 | `VIGIL_CHECKS=off` | Don't run checks, syncs or notifications. |

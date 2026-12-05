@@ -8,6 +8,7 @@
 	const tone: Record<MonitorStatus, string> = {
 		up: 'pip-success',
 		down: 'pip-danger',
+		partial: 'pip-warning',
 		pending: 'pip-warning',
 		maintenance: 'pip-info',
 		paused: 'opacity-60',

@@ -129,8 +129,8 @@ export function parseChannel(b: Record<string, unknown>, kind?: ChannelKind) {
 		case 'slack':
 		case 'discord':
 		case 'teams':
-			take('webhook');
-			if (secrets.webhook) httpUrl(secrets.webhook, 'The webhook URL');
+			// A plain setting, shown when editing (older versions kept it encrypted; see moveChatWebhooks).
+			config.url = httpUrl(str(c, 'url', { required: true, max: 2000 }), 'The webhook URL')!;
 			break;
 		case 'email':
 			config.host = str(c, 'host', { required: true, max: 255 })!;

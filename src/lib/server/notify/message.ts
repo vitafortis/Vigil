@@ -2,7 +2,7 @@
 import type { Monitor } from '#lib/types.ts';
 import { KIND_LABEL } from '#lib/monitors.ts';
 
-export type AlertKind = 'down' | 'up' | 'reminder' | 'cert' | 'test';
+export type AlertKind = 'down' | 'partial' | 'up' | 'reminder' | 'cert' | 'test';
 
 export type Alert = {
 	kind: AlertKind;
@@ -10,7 +10,7 @@ export type Alert = {
 	message: string;
 	/** up: how long it was down; reminder: how long it's been down. */
 	durationS?: number | null;
-	/** Monitors down because this one is. */
+	/** Monitors down because this one is (for a project, also its down containers). */
 	affected: string[];
 };
 
@@ -24,12 +24,14 @@ export function duration(s: number | null | undefined): string {
 	return `${Math.round(s / 86400)}d`;
 }
 
-const ICON: Record<AlertKind, string> = { down: '🔴', up: '🟢', reminder: '⏰', cert: '🔒', test: '🔔' };
+const ICON: Record<AlertKind, string> = { down: '🔴', partial: '🟠', up: '🟢', reminder: '⏰', cert: '🔒', test: '🔔' };
 
 function headline(a: Alert): string {
 	switch (a.kind) {
 		case 'down':
 			return `${a.monitor.name} is down`;
+		case 'partial':
+			return `${a.monitor.name} is partly down`;
 		case 'up':
 			return `${a.monitor.name} is back up${a.durationS ? ` after ${duration(a.durationS)}` : ''}`;
 		case 'reminder':
@@ -55,17 +57,19 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 
 export function compose(alerts: Alert[], baseUrl: string | null): Message {
 	const downs = alerts.filter((a) => a.kind === 'down' || a.kind === 'reminder');
+	const partials = alerts.filter((a) => a.kind === 'partial');
 	const ups = alerts.filter((a) => a.kind === 'up');
-	const level: Message['level'] = downs.length ? 'down' : ups.length ? 'up' : 'info';
+	const level: Message['level'] = downs.length || partials.length ? 'down' : ups.length ? 'up' : 'info';
 	let title: string;
 	if (alerts.length === 1) title = `${ICON[alerts[0].kind]} ${headline(alerts[0])}`;
 	else {
 		const parts = [];
 		if (downs.length) parts.push(`${downs.length} down`);
+		if (partials.length) parts.push(`${partials.length} partly down`);
 		if (ups.length) parts.push(`${ups.length} back up`);
-		const other = alerts.length - downs.length - ups.length;
+		const other = alerts.length - downs.length - partials.length - ups.length;
 		if (other) parts.push(`${other} other`);
-		title = `${downs.length ? ICON.down : ups.length ? ICON.up : ICON.test} Vigil: ${parts.join(', ')}`;
+		title = `${downs.length ? ICON.down : partials.length ? ICON.partial : ups.length ? ICON.up : ICON.test} Vigil: ${parts.join(', ')}`;
 	}
 	const link = (a: Alert) => (baseUrl && a.kind !== 'test' ? `${baseUrl.replace(/\/+$/, '')}/m/${a.monitor.id}` : null);
 

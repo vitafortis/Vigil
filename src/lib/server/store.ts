@@ -119,7 +119,7 @@ function db(): DatabaseSync {
 			UNIQUE (source_id, external_id)
 		);
 
-		-- Every check, kept for keepChecksDays. s: 1 up, 0 down, 2 pending, 3 maintenance.
+		-- Every check, kept for keepChecksDays. s: 1 up, 0 down, 2 pending, 3 maintenance, 4 partial (counts as up).
 		CREATE TABLE IF NOT EXISTS beats (
 			monitor_id TEXT NOT NULL REFERENCES monitors(id) ON DELETE CASCADE,
 			at INTEGER NOT NULL,
@@ -213,7 +213,19 @@ function db(): DatabaseSync {
 		);
 		CREATE INDEX IF NOT EXISTS activity_at ON activity(at);
 	`);
+	moveChatWebhooks();
 	return handle;
+}
+
+/** Slack, Discord and Teams webhook URLs used to be kept encrypted; they're plain settings now. */
+function moveChatWebhooks() {
+	const rows = db().prepare("SELECT id, config FROM channels WHERE kind IN ('slack', 'discord', 'teams') AND secret IS NOT NULL").all() as { id: string; config: string }[];
+	for (const r of rows) {
+		const config = parse<ChannelConfig>(r.config, {});
+		const { webhook, ...rest } = getChannelSecrets(r.id);
+		if (!webhook) continue;
+		db().prepare('UPDATE channels SET config = ?, secret = ? WHERE id = ?').run(JSON.stringify({ ...config, url: config.url ?? webhook }), sealChannel(r.id, rest), r.id);
+	}
 }
 
 const now = () => new Date().toISOString();

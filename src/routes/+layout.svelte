@@ -43,15 +43,19 @@
 	// The tab says when something's down, so a background tab still tells you.
 	const title = $derived(data.counts.down ? `(${data.counts.down} down) Vigil` : 'Vigil');
 
+	// The daily pages up top; the log and settings out of the way at the bottom.
 	const nav = $derived([
 		{ href: '/', label: 'Monitors', icon: Activity, count: data.counts.down },
 		{ href: '/connections', label: 'Connections', icon: Plug, count: 0 },
 		{ href: '/notifications', label: 'Notifications', icon: BellRing, count: 0 },
 		{ href: '/maintenance', label: 'Maintenance', icon: CalendarClock, count: 0 },
-		{ href: '/status-pages', label: 'Status pages', icon: LayoutTemplate, count: 0 },
+		{ href: '/status-pages', label: 'Status pages', icon: LayoutTemplate, count: 0 }
+	]);
+	const lower = [
 		{ href: '/activity', label: 'Activity', icon: History, count: 0 },
 		{ href: '/settings', label: 'Settings', icon: Settings, count: 0 }
-	]);
+	];
+	const isActive = (href: string) => (href === '/' ? page.url.pathname === '/' || page.url.pathname.startsWith('/m/') : page.url.pathname.startsWith(href));
 
 	async function logout() {
 		const r = await api.post<{ redirect: string | null }>('/api/auth/logout');
@@ -73,99 +77,91 @@
 
 <svelte:window {onkeydown} />
 
+{#snippet link(item: { href: string; label: string; icon: typeof Activity; count: number }, compact: boolean)}
+	<a
+		href={item.href}
+		title={compact ? item.label : undefined}
+		aria-current={isActive(item.href) ? 'page' : undefined}
+		class="relative flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[0.8125rem] transition-colors {isActive(item.href) ? 'bg-accent font-medium text-foreground' : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground'} {compact ? 'justify-center' : ''}"
+	>
+		<item.icon class="size-4 shrink-0 {isActive(item.href) ? 'text-primary' : ''}" />
+		{#if !compact}<span class="flex-1 truncate">{item.label}</span>{/if}
+		{#if item.count}
+			{#if compact}<span class="pip pip-danger absolute top-1 right-1 size-2"></span>{:else}<span class="text-xs font-medium text-danger tabular-nums">{item.count}</span>{/if}
+		{/if}
+	</a>
+{/snippet}
+
 {#snippet sidebar(compact: boolean)}
-	<div class="flex h-14 items-center gap-2.5 px-3.5">
-		<a href="/" class="flex items-center gap-2.5">
-			<Logo size={26} />
+	<div class="flex h-14 shrink-0 items-center gap-2.5 {compact ? 'justify-center' : 'px-4'}">
+		<a href="/" class="flex min-w-0 items-center gap-2.5" title="Vigil v{data.version}">
+			<Logo size={24} />
 			{#if !compact}<span class="text-[0.9375rem] font-semibold tracking-tight">Vigil</span>{/if}
 		</a>
 		{#if drawer}
 			<button class="btn btn-ghost btn-icon btn-sm ml-auto" aria-label="Close menu" onclick={() => (drawer = false)}><X /></button>
+		{:else if !compact}
+			<button class="btn btn-ghost btn-icon btn-sm ml-auto text-muted-foreground max-md:hidden" title="Collapse sidebar (⌘B)" onclick={() => (collapsed = true)}><PanelLeftClose /></button>
 		{/if}
 	</div>
 
-	<nav class="space-y-0.5 px-2">
-		{#each nav as item (item.href)}
-			{@const active = item.href === '/' ? page.url.pathname === '/' || page.url.pathname.startsWith('/m/') : page.url.pathname.startsWith(item.href)}
-			<a
-				href={item.href}
-				title={item.label}
-				class="relative flex h-8 items-center gap-2.5 rounded-lg px-2.5 text-[0.8125rem] font-medium transition-colors {active
-					? 'bg-accent text-foreground shadow-surface'
-					: 'text-muted-foreground hover:bg-accent/70 hover:text-foreground'}"
-			>
-				{#if active}<span class="absolute top-1.5 bottom-1.5 left-0 w-0.5 rounded-full bg-primary"></span>{/if}
-				<item.icon class="size-4 shrink-0" />
-				{#if !compact}{item.label}{/if}
-				{#if item.count}
-					<span class={compact ? 'pip pip-danger absolute -top-0.5 right-0.5 size-2' : 'badge badge-danger ml-auto h-4 rounded-full px-1.5 text-[0.625rem] font-semibold tabular-nums'}>{compact ? '' : item.count}</span>
-				{/if}
-			</a>
-		{/each}
+	<nav class="space-y-px px-2">
+		{#each nav as item (item.href)}{@render link(item, compact)}{/each}
 	</nav>
 
-	{#if !compact}
-		<div class="mt-5 flex items-center justify-between px-4 pb-1.5">
-			<span class="text-[0.6875rem] font-semibold tracking-wider text-muted-foreground/80 uppercase">Connections</span>
-			{#if data.viewer?.role === 'admin'}
-				<a href="/connections?add" class="grid size-5 place-items-center rounded text-muted-foreground hover:bg-accent hover:text-foreground" title="Connect Pangolin or Arcane" aria-label="Add a connection"><Plus class="size-3.5" /></a>
-			{/if}
-		</div>
-	{:else}
-		<div class="mt-4"></div>
-	{/if}
-
-	<div class="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2 pt-0.5 pb-2">
-		{#each data.sources as s (s.id)}
-			{@const tone = s.syncing ? 'pip-primary animate-pulse' : s.status === 'ok' ? (s.counts.down ? 'pip-danger' : 'pip-success') : s.status === 'error' ? 'pip-danger' : ''}
-			<a
-				href="/?source={s.id}"
-				title={s.name}
-				class="flex items-center gap-2.5 rounded-lg px-2.5 text-muted-foreground transition-colors hover:bg-accent/70 hover:text-foreground {compact ? 'h-8 justify-center' : 'py-1.5'}"
-			>
-				<span class="grid size-5 shrink-0 place-items-center rounded bg-muted text-[0.625rem] font-bold uppercase {s.kind === 'pangolin' ? 'text-primary' : 'text-info'}">{s.kind[0]}</span>
-				{#if !compact}
-					<span class="min-w-0 flex-1">
-						<span class="block truncate text-[0.8125rem]">{s.name}</span>
-						<span class="block truncate text-[0.6875rem] text-muted-foreground/80">
-							{#if s.status === 'error'}<span class="text-danger">Can't reach it</span>{:else}{s.counts.monitors} watched{#if s.counts.down}{' · '}<span class="text-danger">{s.counts.down} down</span>{/if}{#if s.counts.waiting}{` · ${s.counts.waiting} new`}{/if}{/if}
-						</span>
-					</span>
-					<span class="pip {tone}"></span>
+	<div class="mt-6 min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+		{#if !compact && (data.sources.length || data.viewer?.role === 'admin')}
+			<div class="flex h-6 items-center justify-between px-2.5 text-xs text-muted-foreground/80">
+				<span>Connections</span>
+				{#if data.viewer?.role === 'admin'}
+					<a href="/connections?add" class="-mr-1 grid size-5 place-items-center rounded hover:bg-accent hover:text-foreground" title="Connect Pangolin or Arcane" aria-label="Add a connection"><Plus class="size-3.5" /></a>
 				{/if}
-			</a>
-		{:else}
-			{#if !compact && data.viewer?.role === 'admin'}
-				<a href="/connections?add" class="block w-full rounded-lg border border-dashed border-border px-3 py-4 text-center text-xs text-muted-foreground hover:border-primary/50 hover:text-foreground">
-					Connect Pangolin or Arcane<br />to find what to watch.<br /><span class="text-primary">Add one →</span>
+			</div>
+		{/if}
+		<div class="space-y-px">
+			{#each data.sources as s (s.id)}
+				{@const tone = s.syncing ? 'pip-primary animate-pulse' : s.status === 'error' || s.counts.down ? 'pip-danger' : s.status === 'ok' ? 'pip-success' : ''}
+				<a
+					href="/?source={s.id}"
+					title={compact ? s.name : s.status === 'error' ? `Can't reach ${s.name}` : `${s.counts.monitors} watched${s.counts.waiting ? `, ${s.counts.waiting} new` : ''}`}
+					class="flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[0.8125rem] text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground {compact ? 'justify-center' : ''}"
+				>
+					<span class="grid size-4 shrink-0 place-items-center"><span class="pip size-2 {tone}"></span></span>
+					{#if !compact}
+						<span class="flex-1 truncate">{s.name}</span>
+						{#if s.status === 'error'}<span class="text-xs text-danger">offline</span>
+						{:else if s.counts.down}<span class="text-xs font-medium text-danger tabular-nums">{s.counts.down} down</span>
+						{:else if s.counts.waiting}<span class="text-xs text-primary tabular-nums">{s.counts.waiting} new</span>{/if}
+					{/if}
 				</a>
-			{/if}
-		{/each}
+			{:else}
+				{#if !compact && data.viewer?.role === 'admin'}
+					<a href="/connections?add" class="mx-2.5 mt-1 block text-xs text-muted-foreground hover:text-foreground">Connect Pangolin or Arcane to find what to watch. <span class="text-primary">Add one →</span></a>
+				{/if}
+			{/each}
+		</div>
 	</div>
 
-	{#if data.viewer && data.auth === 'authenticated' && !compact}
-		<a href="/settings#account" title="My account" class="flex items-center gap-2.5 border-t border-border px-3 py-2.5 transition-colors hover:bg-accent/60">
-			<span class="grid size-7 shrink-0 place-items-center rounded-full bg-primary-soft text-[0.6875rem] font-semibold text-primary uppercase">
-				{(data.viewer.name ?? data.viewer.email).slice(0, 1)}
-			</span>
-			<div class="min-w-0 flex-1">
-				<p class="truncate text-xs font-medium">{data.viewer.name ?? data.viewer.email}</p>
-				{#if data.viewer.name}<p class="truncate text-[0.6875rem] text-muted-foreground">{data.viewer.email}</p>{/if}
-			</div>
-		</a>
-	{/if}
-	<div class="flex items-center gap-1 border-t border-border p-2 {compact ? 'flex-col' : ''}">
-		<button class="btn btn-ghost btn-icon btn-sm max-md:hidden" title="Toggle sidebar (⌘B)" onclick={() => (collapsed = !collapsed)}>
-			{#if compact}<PanelLeftOpen />{:else}<PanelLeftClose />{/if}
-		</button>
-		<button class="btn btn-ghost btn-icon btn-sm" title="Toggle theme" onclick={() => setTheme(theme.value === 'dark' ? 'light' : 'dark')}>
+	<nav class="space-y-px px-2 pb-2">
+		{#each lower as item (item.href)}{@render link(item, compact)}{/each}
+	</nav>
+	<div class="flex shrink-0 items-center gap-1 border-t border-border p-2 {compact ? 'flex-col' : ''}">
+		{#if data.viewer && data.auth === 'authenticated'}
+			<a href="/settings#account" title={data.viewer.email} class="flex min-w-0 items-center gap-2 rounded-md p-1 hover:bg-accent/60 {compact ? '' : 'flex-1 pr-2'}">
+				<span class="grid size-6 shrink-0 place-items-center rounded-full bg-primary-soft text-[0.6875rem] font-semibold text-primary uppercase">{(data.viewer.name ?? data.viewer.email).slice(0, 1)}</span>
+				{#if !compact}<span class="truncate text-xs">{data.viewer.name ?? data.viewer.email}</span>{/if}
+			</a>
+		{:else if !compact}
+			<span class="flex-1"></span>
+		{/if}
+		{#if compact}
+			<button class="btn btn-ghost btn-icon btn-sm text-muted-foreground max-md:hidden" title="Expand sidebar (⌘B)" onclick={() => (collapsed = false)}><PanelLeftOpen /></button>
+		{/if}
+		<button class="btn btn-ghost btn-icon btn-sm text-muted-foreground" title="Toggle theme" onclick={() => setTheme(theme.value === 'dark' ? 'light' : 'dark')}>
 			{#if theme.value === 'dark'}<Sun />{:else}<Moon />{/if}
 		</button>
-		{#if !compact}
-			<span class="ml-1 truncate font-mono text-[0.6875rem] text-muted-foreground/70" title="Vigil version">v{data.version}</span>
-		{/if}
 		{#if data.auth === 'authenticated'}
-			<button class="btn btn-ghost btn-icon btn-sm {compact ? '' : 'ml-auto'}" title="Sign out" onclick={logout}><LogOut /></button>
+			<button class="btn btn-ghost btn-icon btn-sm text-muted-foreground" title="Sign out" onclick={logout}><LogOut /></button>
 		{/if}
 	</div>
 {/snippet}
@@ -174,7 +170,7 @@
 	{@render children()}
 {:else}
 	<div class="flex h-dvh overflow-hidden">
-		<aside class="flex shrink-0 flex-col border-r border-border bg-surface transition-[width] duration-200 max-md:hidden {collapsed ? 'w-14' : 'w-64'}">
+		<aside class="flex shrink-0 flex-col border-r border-border bg-surface transition-[width] duration-200 max-md:hidden {collapsed ? 'w-14' : 'w-60'}">
 			{@render sidebar(collapsed)}
 		</aside>
 

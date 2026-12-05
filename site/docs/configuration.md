@@ -5,7 +5,7 @@ Almost everything is set in the web UI. Environment variables:
 | Variable | |
 |---|---|
 | `VIGIL_DATA_DIR` | Database and key file. `/data` in the image. |
-| `VIGIL_SECRET_KEY` | Master key for stored API keys and notification secrets. Unset: a random key in `$VIGIL_DATA_DIR/secret.key`. |
+| `VIGIL_SECRET_KEY` | Master key for stored API keys and notification secrets. Generate one with `openssl rand -hex 32`. Unset: a random key in `$VIGIL_DATA_DIR/secret.key`. Set it before adding connections and channels: changing it later makes their stored secrets unreadable. |
 | `VIGIL_ADMIN_EMAIL`, `VIGIL_ADMIN_PASSWORD`, `VIGIL_ADMIN_NAME` | Create the admin on start instead of in the setup screen. |
 | `VIGIL_AUTH=disabled` | No sign-in at all, whatever the settings say. Only on a fully trusted network, or to get back in. |
 | `VIGIL_CHECKS=off` | Don't run checks, syncs or notifications (for working on the UI). |

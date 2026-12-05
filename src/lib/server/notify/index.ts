@@ -2,15 +2,17 @@
  * The outbox. Status changes wait a few seconds (Settings → groupSeconds) so that when a host
  * dies, its containers, resources and tunnel go out as one message naming the root cause, not
  * twenty. Anything that is down because something it depends on is down is listed under that
- * one ("Also affected"), and gets no alert or recovery of its own.
+ * one ("Also affected"), and gets no alert or recovery of its own. Likewise a container whose
+ * compose project's alert goes out in the same message is listed under the project.
  */
 import type { Channel, Monitor } from '#lib/types.ts';
+import { projectOf } from '#lib/monitors.ts';
 import { channelsFor } from '#lib/routing.ts';
 import { getChannelSecrets, getKv, getSettings, listChannels, listMonitors, listRules, logActivity, setChannelResult, setKv, setNotified } from '../store.ts';
 import { sendTo } from './channels.ts';
 import { compose, duration, type Alert } from './message.ts';
 
-type Queued = { kind: 'down' | 'up'; monitorId: string; at: number; message: string; durationS: number | null };
+type Queued = { kind: 'down' | 'partial' | 'up'; monitorId: string; at: number; message: string; durationS: number | null };
 
 const queue: Queued[] = [];
 
@@ -42,6 +44,23 @@ export async function flush() {
 	const byId = new Map(all.map((m) => [m.id, m]));
 	const alerts: { alert: Alert; monitor: Monitor }[] = [];
 	const seen = new Set<string>();
+	// Projects going down or partly down in this batch: their containers are listed under them.
+	const projects = new Map<string, Monitor>();
+	for (const q of batch) {
+		const m = byId.get(q.monitorId);
+		if (m?.kind === 'arcane-project' && m.enabled && q.kind !== 'up' && (m.status === 'down' || m.status === 'partial')) projects.set(`${m.sourceId}/${m.externalId}`, m);
+	}
+	const projectFor = (m: Monitor) => {
+		const ext = projectOf(m);
+		return ext ? projects.get(`${m.sourceId}/${ext}`) : undefined;
+	};
+	/** What's down because of `m` (for a project, because of its down containers, which its message names). */
+	const affectedBy = (m: Monitor) => {
+		const own = all.filter((x) => x.enabled && x.status === 'down' && projectFor(x)?.id === m.id);
+		const roots = new Set([m.id, ...own.map((x) => x.id)]);
+		const rest = all.filter((x) => !roots.has(x.id) && x.enabled && (x.status === 'down' || x.status === 'unknown') && roots.has(rootOf(x, byId).id));
+		return rest.map((x) => x.name);
+	};
 
 	for (const q of batch) {
 		const m = byId.get(q.monitorId);
@@ -52,8 +71,12 @@ export async function flush() {
 			if (m.status !== 'down') continue;
 			const root = rootOf(m, byId);
 			if (root.id !== m.id && root.status === 'down') continue; // its root's alert lists it
-			const affected = all.filter((x) => x.id !== m.id && x.enabled && (x.status === 'down' || x.status === 'unknown') && rootOf(x, byId).id === m.id).map((x) => x.name);
-			alerts.push({ monitor: m, alert: { kind: 'down', monitor: m, message: m.lastMessage ?? q.message, affected } });
+			if (projectFor(m)) continue; // its project's alert lists it
+			alerts.push({ monitor: m, alert: { kind: 'down', monitor: m, message: m.lastMessage ?? q.message, affected: affectedBy(m) } });
+		} else if (q.kind === 'partial') {
+			if (m.status !== 'partial') continue;
+			if (batch.some((b) => b.monitorId === m.id && b.at > q.at)) continue; // changed again since
+			alerts.push({ monitor: m, alert: { kind: 'partial', monitor: m, message: m.lastMessage ?? q.message, affected: affectedBy(m) } });
 		} else {
 			// Only what someone was told was down gets a recovery.
 			if (m.status !== 'up' || !m.notifiedAt) continue;
@@ -64,7 +87,7 @@ export async function flush() {
 	if (!alerts.length) return;
 	await deliver(alerts, publicUrl || null);
 	const at = new Date().toISOString();
-	for (const { alert, monitor } of alerts) setNotified(monitor.id, alert.kind === 'down' ? at : null);
+	for (const { alert, monitor } of alerts) setNotified(monitor.id, alert.kind === 'up' ? null : at);
 }
 
 /** Groups alerts per channel (each channel gets one message with its share) and sends them. */

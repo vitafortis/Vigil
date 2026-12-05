@@ -32,8 +32,8 @@
 		});
 	}
 	const tone = (s: number | null) => (s === null ? 'tick-none h-[40%]' : s >= 0.999 ? 'tick-up h-[70%]' : s >= 0.95 ? 'tick-pending h-[85%]' : 'tick-down h-full');
-	const word = { up: 'Up', down: 'Down', maintenance: 'Maintenance', unknown: '—' } as const;
-	const dot = { up: 'pip-success', down: 'pip-danger', maintenance: 'pip-info', unknown: '' } as const;
+	const word = { up: 'Up', down: 'Down', partial: 'Partly down', maintenance: 'Maintenance', unknown: '—' } as const;
+	const dot = { up: 'pip-success', down: 'pip-danger', partial: 'pip-warning', maintenance: 'pip-info', unknown: '' } as const;
 	let hover = $state<{ id: string; i: number; day: number; share: number | null } | null>(null);
 </script>
 
@@ -70,7 +70,7 @@
 								<span class="pip {dot[m.status]}"></span>
 								<span class="min-w-0 flex-1 truncate text-[0.875rem] font-medium">{m.name}</span>
 								{#if m.latencyMs != null}<span class="text-xs text-muted-foreground tabular-nums">{m.latencyMs} ms</span>{/if}
-								<span class="text-xs font-medium {m.status === 'down' ? 'text-danger' : m.status === 'maintenance' ? 'text-info' : 'text-muted-foreground'}">{word[m.status]}</span>
+								<span class="text-xs font-medium {m.status === 'down' ? 'text-danger' : m.status === 'partial' ? 'text-warning' : m.status === 'maintenance' ? 'text-info' : 'text-muted-foreground'}">{word[m.status]}</span>
 							</div>
 							<div class="relative mt-2.5" onpointerleave={() => (hover = null)} role="img" aria-label="{m.name}: {pct(m.uptime)} up over 90 days">
 								<div class="flex h-7 items-end gap-[2px]">
@@ -100,7 +100,7 @@
 				<div class="card divide-y divide-border">
 					{#each data.incidents as e (e.id)}
 						<p class="px-4 py-2.5 text-[0.8125rem]">
-							<span class="font-medium {e.to === 'down' ? 'text-danger' : 'text-success'}">{e.name} {e.to === 'down' ? 'went down' : `recovered${e.durationS ? ` after ${span(e.durationS)}` : ''}`}</span>
+							<span class="font-medium {e.to === 'down' ? 'text-danger' : e.to === 'partial' ? 'text-warning' : 'text-success'}">{e.name} {e.to === 'down' ? 'went down' : e.to === 'partial' ? 'went partly down' : `recovered${e.durationS ? ` after ${span(e.durationS)}` : ''}`}</span>
 							<span class="text-xs text-muted-foreground"> · {dateTime(e.at)}</span>
 						</p>
 					{/each}

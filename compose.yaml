@@ -20,7 +20,9 @@ services:
       # VIGIL_ADMIN_PASSWORD: ${VIGIL_ADMIN_PASSWORD}
       # Manage the credential encryption key yourself. Otherwise a random key is
       # generated at /data/secret.key: back up the vigil-data volume.
-      # VIGIL_SECRET_KEY: change-me-to-a-long-random-string
+      # Generate one with `openssl rand -hex 32`. Set it before adding connections and
+      # channels: changing it later makes their stored secrets unreadable.
+      # VIGIL_SECRET_KEY: ${VIGIL_SECRET_KEY}
       # Behind a reverse proxy that terminates TLS.
       # PROTOCOL_HEADER: x-forwarded-proto
       # HOST_HEADER: x-forwarded-host

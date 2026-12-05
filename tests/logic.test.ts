@@ -1,7 +1,7 @@
 import './env.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { causeOf, nextState, type Prev } from '../src/lib/server/state.ts';
+import { causeOf, nextState, projectState, type Prev } from '../src/lib/server/state.ts';
 import { activeRange, covers, nextStart } from '../src/lib/maintenance.ts';
 import { channelsFor, ruleMatches } from '../src/lib/routing.ts';
 import { jsonAt, statusAccepted } from '../src/lib/server/checks/http.ts';
@@ -199,4 +199,34 @@ test('checkUrl: a Pangolin resource with a health path', () => {
 	assert.equal(checkUrl({ url: 'https://app.example.com', checkPath: '/health' }), 'https://app.example.com/health');
 	assert.equal(checkUrl({ url: 'https://app.example.com/', checkPath: '/api/status?full=1' }), 'https://app.example.com/api/status?full=1');
 	assert.equal(checkUrl({ checkPath: '/health' }), undefined);
+});
+
+test('a project is up while none of its containers is down, partial while some are, down when all are', () => {
+	const c = (name: string, status: Monitor['status']) => ({ name, status });
+	assert.deepEqual(projectState([c('a', 'up'), c('b', 'pending')]), { ok: true, message: '2 of 2 up' });
+	assert.deepEqual(projectState([c('a', 'up'), c('c', 'down'), c('b', 'down')]), { ok: true, partial: true, message: '1 of 3 up · down: b, c' });
+	assert.deepEqual(projectState([c('a', 'down'), c('b', 'down'), c('p', 'paused')]), { ok: false, message: 'All 2 down: a, b' });
+	assert.equal(projectState([c('a', 'unknown')]).ok, null);
+	assert.equal(projectState([]).ok, null);
+});
+
+test('partial: settles after the retries, notifies, and recovers', () => {
+	const part = { ok: true, partial: true, message: '1 of 2 up' };
+	let n = nextState(prev({ retries: 2 }), part, null, false);
+	assert.equal(n.status, 'pending');
+	n = nextState(prev({ retries: 2, status: 'pending', failures: 1 }), part, null, false);
+	assert.equal(n.status, 'partial');
+	assert.equal(n.notify, 'partial');
+	assert.equal(n.beat, 4);
+	// Partial to down is news; down to partial too.
+	assert.equal(nextState(prev({ status: 'partial', settled: 'partial', failures: 3 }), { ok: false, message: 'All 2 down' }, null, false).notify, 'down');
+	assert.equal(nextState(prev({ status: 'down', settled: 'down', failures: 3 }), part, null, false).notify, 'partial');
+	assert.equal(nextState(prev({ status: 'partial', settled: 'partial', failures: 3 }), { ok: true, message: '2 of 2 up' }, null, false).notify, 'up');
+});
+
+test('a partial alert reads as partly down', () => {
+	const m = { id: 'p', name: 'immich', kind: 'arcane-project' as const, config: {}, facts: {} };
+	const msg = compose([{ kind: 'partial', monitor: m, message: '2 of 3 up · down: immich-ml', affected: [] }], null);
+	assert.equal(msg.title, '🟠 immich is partly down');
+	assert.equal(msg.level, 'down');
 });

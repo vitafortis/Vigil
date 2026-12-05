@@ -42,12 +42,33 @@ What it finds:
 
 - **Environments** (the Docker hosts Arcane manages, including its own): down when Arcane says one is offline.
 - **Containers** on each: down when one is stopped, restarting or paused, or (unless you turn it off for that container) when its Docker healthcheck says unhealthy. Containers are matched by name, so a container that's recreated, for example by `docker compose up` or an image update, keeps its history.
+- **Compose projects** of two or more containers (by the `com.docker.compose.project` label Compose sets). See below.
+
+### Compose projects
+
+A project's monitor sums up its containers:
+
+| Status | When |
+|---|---|
+| **Up** | None of its containers is down. One that's only failing still counts as up. |
+| **Partial** | Some are down and some are up: *2 of 4 up · down: immich-ml, redis*. |
+| **Down** | All of them are down. |
+
+Paused containers, ones in maintenance and ignored ones don't count. A project is checked again as soon as one of its containers changes, and each container waits out its own *Down after* first.
+
+On the Monitors page, containers fold under their project. A project opens by itself while something in it is wrong. When a container goes down, you get **one alert about the project** (*immich is partly down*) instead of one per container, and one recovery when it's all back. Partial counts as up for uptime; the check bars show it in orange. A project can go on a status page, which is often friendlier than listing its containers.
+
+To leave projects out:
+
+- **Ignore** a project to ignore it and all its containers, including ones added to it later. **Resume** brings them back.
+- Add `project:name` to **Skip these names** to keep a project from being discovered at all. Wildcards work: `project:test-*`. Other patterns only match container names.
+- `vigil.ignore=true` on a service still leaves out just that container.
 
 Labels on a container:
 
 | Label | Effect |
 |---|---|
-| `vigil.ignore=true` | Not watched, not listed. |
+| `vigil.ignore=true` | Not watched, not listed. Not counted in its compose project. |
 | `vigil.tags=media,critical` | Tags for filters, notification rules and maintenance windows. |
 
 ## How things are linked

@@ -229,7 +229,8 @@
 		<div class="grid gap-4 sm:grid-cols-2">
 			<div>
 				<label class="label" for="s-ex">Skip these names <span class="font-normal text-muted-foreground">· one per line, * wildcards</span></label>
-				<textarea id="s-ex" class="input min-h-20 py-2 font-mono text-xs" placeholder={'*-backup\nwatchtower'} bind:value={f.exclude}></textarea>
+				<textarea id="s-ex" class="input min-h-20 py-2 font-mono text-xs" placeholder={f.kind === 'arcane' ? '*-backup\nwatchtower\nproject:test-*' : '*-backup\nwatchtower'} bind:value={f.exclude}></textarea>
+				{#if f.kind === 'arcane'}<p class="mt-1 text-xs text-muted-foreground"><code>project:name</code> skips a whole compose project.</p>{/if}
 			</div>
 			<div>
 				<label class="label" for="s-tags">Tag everything from here</label>

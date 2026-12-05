@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
-	import { CircleCheck, CircleX, LoaderCircle, Send } from '@lucide/svelte';
+	import { Bell, CircleCheck, CircleX, Hash, Info, Layers, LoaderCircle, Mail, MessageCircle, MessageSquare, Send, Smartphone, Users, Webhook } from '@lucide/svelte';
 	import Dialog from './Dialog.svelte';
 	import Switch from './Switch.svelte';
 	import { api, errorMessage } from '#lib/client/api.ts';
@@ -11,15 +11,22 @@
 
 	let { open = $bindable(false), channel = null }: { open: boolean; channel?: Channel | null } = $props();
 
-	const KINDS: ChannelKind[] = ['slack', 'discord', 'email', 'twilio', 'ntfy', 'gotify', 'telegram', 'pushover', 'teams', 'matrix', 'apprise', 'webhook'];
+	/** The services, grouped the way people look for them. */
+	const GROUPS: { label: string; kinds: ChannelKind[] }[] = [
+		{ label: 'Chat', kinds: ['slack', 'discord', 'teams', 'telegram', 'matrix'] },
+		{ label: 'Push', kinds: ['ntfy', 'gotify', 'pushover'] },
+		{ label: 'Email and text', kinds: ['email', 'twilio'] },
+		{ label: 'Anything else', kinds: ['webhook', 'apprise'] }
+	];
+	const ICON = { slack: Hash, discord: MessageCircle, teams: Users, telegram: Send, matrix: MessageSquare, ntfy: Bell, gotify: Bell, pushover: Bell, email: Mail, twilio: Smartphone, webhook: Webhook, apprise: Layers } as const;
 
 	type Field = { key: string; label: string; placeholder?: string; secret?: keyof ChannelSecrets; type?: 'text' | 'textarea' | 'select'; options?: string[]; hint?: string; mono?: boolean; wide?: boolean; optional?: boolean };
 
 	/** What each service needs. Secrets are stored encrypted and never sent back. */
 	const FIELDS: Record<ChannelKind, { help: string; fields: Field[] }> = {
-		slack: { help: 'Slack → Apps → Incoming Webhooks → Add to a channel, and copy its webhook URL.', fields: [{ key: 'webhook', secret: 'webhook', label: 'Webhook URL', placeholder: 'https://hooks.slack.com/services/…', mono: true, wide: true }] },
-		discord: { help: 'Discord → channel settings → Integrations → Webhooks → New Webhook → Copy URL.', fields: [{ key: 'webhook', secret: 'webhook', label: 'Webhook URL', placeholder: 'https://discord.com/api/webhooks/…', mono: true, wide: true }] },
-		teams: { help: 'Teams → the channel → Workflows → "Post to a channel when a webhook request is received", and copy its URL.', fields: [{ key: 'webhook', secret: 'webhook', label: 'Workflow URL', mono: true, wide: true }] },
+		slack: { help: 'Slack → Apps → Incoming Webhooks → Add to a channel, and copy its webhook URL.', fields: [{ key: 'url', label: 'Webhook URL', placeholder: 'https://hooks.slack.com/services/…', mono: true, wide: true }] },
+		discord: { help: 'Discord → channel settings → Integrations → Webhooks → New Webhook → Copy URL.', fields: [{ key: 'url', label: 'Webhook URL', placeholder: 'https://discord.com/api/webhooks/…', mono: true, wide: true }] },
+		teams: { help: 'Teams → the channel → Workflows → "Post to a channel when a webhook request is received", and copy its URL.', fields: [{ key: 'url', label: 'Workflow URL', mono: true, wide: true }] },
 		email: {
 			help: 'Any SMTP server: Gmail or Fastmail with an app password, your provider, or a relay on your LAN.',
 			fields: [
@@ -169,18 +176,41 @@
 	}
 </script>
 
+{#snippet option(label: string, hint: string, checked: boolean, set: (v: boolean) => void)}
+	<div class="flex items-start gap-3">
+		<Switch {checked} onchange={set} {label} />
+		<p class="-mt-px text-[0.8125rem]">{label}<span class="block text-xs text-muted-foreground">{hint}</span></p>
+	</div>
+{/snippet}
+
 <Dialog bind:open title={channel ? `Edit ${channel.name}` : 'Add a notification channel'} width="max-w-2xl">
 	<form id="channel-form" class="space-y-5" onsubmit={save}>
 		{#if !channel}
-			<div class="flex flex-wrap gap-1.5">
-				{#each KINDS as k (k)}
-					<button type="button" class="rounded-lg border px-2.5 py-1.5 text-[0.8125rem] {kind === k ? 'border-primary bg-primary-soft font-medium' : 'border-border hover:bg-surface'}" onclick={() => ((kind = k), (values = {}), (tested = null))}>{CHANNEL_LABEL[k]}</button>
-				{/each}
-			</div>
+			<fieldset>
+				<legend class="label">Service</legend>
+				<div class="grid gap-x-4 gap-y-3 sm:grid-cols-2">
+					{#each GROUPS as g (g.label)}
+						<div>
+							<p class="mb-1 text-[0.6875rem] text-muted-foreground/80">{g.label}</p>
+							<div class="flex flex-wrap gap-1">
+								{#each g.kinds as k (k)}
+									{@const Icon = ICON[k]}
+									<button
+										type="button"
+										aria-pressed={kind === k}
+										class="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-[0.8125rem] transition-colors {kind === k ? 'bg-primary-soft text-foreground ring-1 ring-primary/50' : 'text-muted-foreground hover:bg-surface hover:text-foreground'}"
+										onclick={() => ((kind = k), (values = {}), (tested = null))}><Icon class="size-3.5" />{CHANNEL_LABEL[k]}</button
+									>
+								{/each}
+							</div>
+						</div>
+					{/each}
+				</div>
+			</fieldset>
 		{/if}
-		<p class="rounded-lg bg-surface px-3 py-2.5 text-xs text-muted-foreground">{spec.help}</p>
 
-		<div class="grid gap-4 sm:grid-cols-2">
+		<div class="grid gap-4 border-t border-border pt-5 sm:grid-cols-2">
+			<p class="flex gap-2 text-xs text-muted-foreground sm:col-span-2"><Info class="mt-px size-3.5 shrink-0 text-primary" />{spec.help}</p>
 			<div class="sm:col-span-2">
 				<label class="label" for="c-name">Name</label>
 				<input id="c-name" class="input" placeholder={CHANNEL_LABEL[kind]} bind:value={name} />
@@ -211,25 +241,10 @@
 			{/each}
 		</div>
 
-		<div class="divide-y divide-border rounded-lg border border-border">
-			<div class="flex items-center justify-between gap-4 p-3">
-				<span>
-					<span class="text-[0.8125rem] font-medium">Default channel</span>
-					<span class="mt-0.5 block text-xs text-muted-foreground">Gets every alert. Off: only alerts that rules or monitors send it.</span>
-				</span>
-				<Switch bind:checked={isDefault} label="Default channel" />
-			</div>
-			<div class="flex items-center justify-between gap-4 p-3">
-				<span>
-					<span class="text-[0.8125rem] font-medium">Recoveries</span>
-					<span class="mt-0.5 block text-xs text-muted-foreground">Also say when something is back up.</span>
-				</span>
-				<Switch bind:checked={sendRecovery} label="Recoveries" />
-			</div>
-			<div class="flex items-center justify-between gap-4 p-3">
-				<span class="text-[0.8125rem] font-medium">On</span>
-				<Switch bind:checked={enabled} label="On" />
-			</div>
+		<div class="space-y-3 border-t border-border pt-5">
+			{@render option('Default channel', 'Gets every alert. Off: only what rules or monitors send it.', isDefault, (v) => (isDefault = v))}
+			{@render option('Recoveries', 'Also say when something is back up.', sendRecovery, (v) => (sendRecovery = v))}
+			{#if channel}{@render option('On', 'Off: sends nothing until it is turned back on.', enabled, (v) => (enabled = v))}{/if}
 		</div>
 
 		{#if tested}
