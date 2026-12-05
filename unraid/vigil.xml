@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>vigil</Name>
+  <Repository>ghcr.io/vitafortis/vigil:latest</Repository>
+  <Registry>https://github.com/vitafortis/vigil/pkgs/container/vigil</Registry>
+  <Network>bridge</Network>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/vitafortis/vigil/issues</Support>
+  <Project>https://github.com/vitafortis/vigil</Project>
+  <Overview>Uptime monitoring that finds what to watch in Pangolin and Arcane, links each resource to the containers behind it, and sends one alert per outage to Slack, email, SMS (Twilio), ntfy, Discord, Telegram and more. Run it on the NAS so it can still tell you when your other servers go down.</Overview>
+  <Category>Tools: Network:Management Status:Stable</Category>
+  <WebUI>http://[IP]:[PORT:3000]/</WebUI>
+  <Icon>https://raw.githubusercontent.com/vitafortis/vigil/main/docs/logo.png</Icon>
+  <ExtraParams>--restart=unless-stopped</ExtraParams>
+  <Config Name="Web UI port" Target="3000" Default="3080" Mode="tcp" Description="Open Vigil at http://[IP]:this-port and create the admin account." Type="Port" Display="always" Required="true" Mask="false">3080</Config>
+  <Config Name="Data" Target="/data" Default="/mnt/user/appdata/vigil" Mode="rw" Description="Database and key file. Back it up: secret.key decrypts the stored API keys and notification secrets." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/vigil</Config>
+  <Config Name="Time zone" Target="TZ" Default="America/New_York" Mode="" Description="The time zone maintenance windows are written in." Type="Variable" Display="always" Required="false" Mask="false">America/New_York</Config>
+  <Config Name="Admin email" Target="VIGIL_ADMIN_EMAIL" Default="" Mode="" Description="Optional: create the admin on first start instead of in the setup screen." Type="Variable" Display="advanced" Required="false" Mask="false"></Config>
+  <Config Name="Admin password" Target="VIGIL_ADMIN_PASSWORD" Default="" Mode="" Description="Optional, with Admin email. At least 8 characters." Type="Variable" Display="advanced" Required="false" Mask="true"></Config>
+  <Config Name="Secret key" Target="VIGIL_SECRET_KEY" Default="" Mode="" Description="Optional: your own master key for stored secrets. Blank: a random key in the data folder." Type="Variable" Display="advanced" Required="false" Mask="true"></Config>
+</Container>

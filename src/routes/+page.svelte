@@ -1,0 +1,258 @@
+<script lang="ts">
+	import { page } from '$app/state';
+	import { goto, invalidateAll } from '$app/navigation';
+	import { Activity, BellOff, CalendarClock, Check, EyeOff, Pause, Play, Plus, Search, Sparkles, Tag, Trash2, X } from '@lucide/svelte';
+	import PageHeader from '#lib/components/PageHeader.svelte';
+	import EmptyState from '#lib/components/EmptyState.svelte';
+	import StatusDot from '#lib/components/StatusDot.svelte';
+	import KindIcon from '#lib/components/KindIcon.svelte';
+	import Beats from '#lib/components/Beats.svelte';
+	import MonitorDialog from '#lib/components/MonitorDialog.svelte';
+	import { api, errorMessage } from '#lib/client/api.ts';
+	import { pct, since } from '#lib/client/format.ts';
+	import { confirmAction, session, toast } from '#lib/client/state.svelte.ts';
+	import { KIND_LABEL, STATUS_LABEL, STATUS_ORDER, target } from '#lib/monitors.ts';
+	import { canEditMonitors } from '#lib/access.ts';
+	import type { MonitorStatus, MonitorSummary } from '#lib/types.ts';
+	import type { PageProps } from './$types';
+
+	let { data }: PageProps = $props();
+
+	const editor = $derived(canEditMonitors(session.viewer?.role));
+	const params = $derived(page.url.searchParams);
+	let q = $state(page.url.searchParams.get('q') ?? '');
+	const status = $derived(params.get('status') ?? '');
+	const source = $derived(params.get('source') ?? '');
+	const tag = $derived(params.get('tag') ?? '');
+
+	let adding = $state(page.url.searchParams.has('add'));
+	$effect(() => {
+		if (params.has('add')) adding = true;
+	});
+
+	function setParam(key: string, value: string) {
+		const u = new URL(page.url.href);
+		if (value) u.searchParams.set(key, value);
+		else u.searchParams.delete(key);
+		u.searchParams.delete('add');
+		goto(u, { replace: true, reset: false });
+	}
+
+	const byId = $derived(new Map(data.monitors.map((m) => [m.id, m])));
+	const live = $derived(data.monitors.filter((m) => !m.goneAt && (m.enabled || !m.discovered || m.ignored)));
+	const waiting = $derived(data.monitors.filter((m) => m.discovered && !m.enabled && !m.ignored && !m.goneAt));
+	const gone = $derived(data.monitors.filter((m) => m.goneAt));
+	const allTags = $derived([...new Set(live.flatMap((m) => m.tags))].sort());
+
+	const counts = $derived.by(() => {
+		const c: Record<MonitorStatus, number> = { up: 0, down: 0, pending: 0, maintenance: 0, paused: 0, unknown: 0 };
+		for (const m of live) if (!m.ignored) c[m.status]++;
+		return c;
+	});
+	/** Down on its own account (the ones you'd be told about), and those down because of them. */
+	const roots = $derived(live.filter((m) => m.status === 'down' && !m.causeId && m.enabled));
+
+	const shown = $derived.by(() => {
+		const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+		return live
+			.filter((m) => {
+				if (status === 'ignored') return m.ignored;
+				if (m.ignored) return false;
+				if (status && (status === 'down' ? m.status !== 'down' && m.status !== 'pending' : m.status !== status)) return false;
+				if (source && m.sourceId !== source) return false;
+				if (tag && !m.tags.includes(tag)) return false;
+				const hay = `${m.name} ${target(m)} ${m.tags.join(' ')} ${KIND_LABEL[m.kind]} ${m.facts.project ?? ''}`.toLowerCase();
+				return words.every((w) => hay.includes(w));
+			})
+			.sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || (a.causeId ? 1 : 0) - (b.causeId ? 1 : 0) || a.name.localeCompare(b.name));
+	});
+
+	let selected = $state<string[]>([]);
+	const toggle = (id: string) => (selected = selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id]);
+
+	async function bulk(action: string, ids: string[], extra: Record<string, string> = {}) {
+		if (action === 'delete') {
+			const ok = await confirmAction({ title: `Delete ${ids.length} monitor${ids.length === 1 ? '' : 's'}?`, body: 'Their history goes too. Monitors a connection still lists are skipped: ignore those instead.', confirmLabel: 'Delete', danger: true });
+			if (!ok) return;
+		}
+		try {
+			const r = await api.post<{ changed: number }>('/api/monitors/bulk', { action, ids, ...extra });
+			toast('success', `${r.changed} changed`);
+			selected = [];
+			await invalidateAll();
+		} catch (err) {
+			toast('error', "Couldn't change them", errorMessage(err));
+		}
+	}
+
+	async function addTag() {
+		const t = prompt('Tag to add to the selected monitors');
+		if (t?.trim()) bulk('tag', selected, { tag: t });
+	}
+
+	const sourceName = (id: string | null) => data.sources.find((s) => s.id === id)?.name;
+	const causeName = (m: MonitorSummary) => (m.causeId ? (byId.get(m.causeId)?.name ?? 'a dependency') : null);
+	const affectedBy = (id: string) => live.filter((x) => x.causeId === id);
+</script>
+
+<svelte:head><title>{counts.down ? `(${roots.length || counts.down} down) ` : ''}Monitors · Vigil</title></svelte:head>
+
+<div class="h-full overflow-y-auto">
+	<PageHeader title="Monitors" description="{live.filter((m) => !m.ignored && m.enabled).length} watched{data.sources.length ? ` · ${data.sources.length} connection${data.sources.length === 1 ? '' : 's'}` : ''}">
+		{#snippet actions()}
+			{#if editor}<button class="btn btn-primary" onclick={() => (adding = true)}><Plus />Add monitor</button>{/if}
+		{/snippet}
+	</PageHeader>
+
+	<div class="space-y-5 px-4 pb-12 sm:px-8">
+		<!-- What needs attention, worst first. -->
+		<div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+			{#each [{ k: 'down', label: 'Down', n: roots.length, sub: counts.down > roots.length ? `+${counts.down - roots.length} because of them` : '', tone: 'text-danger' }, { k: 'pending', label: 'Failing', n: counts.pending, sub: 'Not yet down', tone: 'text-warning' }, { k: 'up', label: 'Up', n: counts.up, sub: '', tone: '' }, { k: 'paused', label: 'Paused · maintenance', n: counts.paused + counts.maintenance, sub: '', tone: 'text-muted-foreground' }] as t (t.k)}
+				<button class="card p-4 text-left transition-colors hover:bg-surface {status === t.k ? 'ring-2 ring-primary/40' : ''}" onclick={() => setParam('status', status === t.k ? '' : t.k)}>
+					<p class="text-xs font-medium text-muted-foreground">{t.label}</p>
+					<p class="mt-1 text-2xl font-semibold tabular-nums {t.n ? t.tone : ''}">{t.n}</p>
+					<p class="mt-0.5 truncate text-[0.6875rem] text-muted-foreground">{t.sub || '\u00a0'}</p>
+				</button>
+			{/each}
+		</div>
+
+		{#if data.maintenance.length}
+			<div class="card flex items-center gap-3 border-info/30 bg-info/5 px-4 py-3 text-[0.8125rem]">
+				<CalendarClock class="size-4 shrink-0 text-info" />
+				<span class="min-w-0 flex-1">Maintenance now: {data.maintenance.map((w) => w.title).join(', ')}. Checks still run; alerts don't.</span>
+				<a class="text-xs font-medium text-info hover:underline" href="/maintenance">Maintenance →</a>
+			</div>
+		{/if}
+
+		{#if waiting.length}
+			<section class="card border-primary/30">
+				<div class="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3">
+					<Sparkles class="size-4 text-primary" />
+					<div class="min-w-0 flex-1">
+						<p class="text-[0.8125rem] font-medium">{waiting.length} new from your connections</p>
+						<p class="text-xs text-muted-foreground">Found by discovery, not watched yet. Watch them, or ignore the ones you don't care about.</p>
+					</div>
+					{#if editor}
+						<button class="btn btn-primary btn-sm" onclick={() => bulk('monitor', waiting.map((m) => m.id))}><Check />Watch all</button>
+					{/if}
+				</div>
+				<div class="max-h-72 divide-y divide-border overflow-y-auto">
+					{#each waiting as m (m.id)}
+						<div class="flex items-center gap-3 px-4 py-2">
+							<KindIcon kind={m.kind} />
+							<span class="min-w-0 flex-1">
+								<span class="block truncate text-[0.8125rem] font-medium">{m.name}</span>
+								<span class="block truncate text-xs text-muted-foreground">{target(m)} · {sourceName(m.sourceId)}</span>
+							</span>
+							{#if editor}
+								<button class="btn btn-secondary btn-sm" onclick={() => bulk('monitor', [m.id])}>Watch</button>
+								<button class="btn btn-ghost btn-sm" onclick={() => bulk('ignore', [m.id])}>Ignore</button>
+							{/if}
+						</div>
+					{/each}
+				</div>
+			</section>
+		{/if}
+
+		<!-- Filters, one row. -->
+		<div class="flex flex-wrap items-center gap-2">
+			<div class="relative min-w-48 flex-1">
+				<Search class="pointer-events-none absolute top-2.5 left-3 size-4 text-muted-foreground" />
+				<input class="input pl-9" placeholder="Filter by name, address, tag…" bind:value={q} oninput={() => setParam('q', q)} />
+			</div>
+			<select class="input w-auto" value={status} onchange={(e) => setParam('status', e.currentTarget.value)} aria-label="Status">
+				<option value="">Any status</option>
+				<option value="down">Down or failing</option>
+				{#each ['up', 'unknown', 'maintenance', 'paused'] as s (s)}<option value={s}>{STATUS_LABEL[s as MonitorStatus]}</option>{/each}
+				<option value="ignored">Ignored</option>
+			</select>
+			{#if data.sources.length}
+				<select class="input w-auto" value={source} onchange={(e) => setParam('source', e.currentTarget.value)} aria-label="Connection">
+					<option value="">All connections</option>
+					{#each data.sources as s (s.id)}<option value={s.id}>{s.name}</option>{/each}
+				</select>
+			{/if}
+			{#if allTags.length}
+				<select class="input w-auto" value={tag} onchange={(e) => setParam('tag', e.currentTarget.value)} aria-label="Tag">
+					<option value="">Any tag</option>
+					{#each allTags as t (t)}<option>{t}</option>{/each}
+				</select>
+			{/if}
+		</div>
+
+		{#if selected.length && editor}
+			<div class="sticky top-2 z-10 card flex flex-wrap items-center gap-2 px-3 py-2 shadow-surface-lg">
+				<span class="text-[0.8125rem] font-medium">{selected.length} selected</span>
+				<button class="btn btn-secondary btn-sm" onclick={() => bulk('pause', selected)}><Pause />Pause</button>
+				<button class="btn btn-secondary btn-sm" onclick={() => bulk('monitor', selected)}><Play />Resume</button>
+				<button class="btn btn-secondary btn-sm" onclick={addTag}><Tag />Tag</button>
+				<button class="btn btn-secondary btn-sm" onclick={() => bulk('ignore', selected)}><EyeOff />Ignore</button>
+				<button class="btn btn-danger-outline btn-sm" onclick={() => bulk('delete', selected)}><Trash2 />Delete</button>
+				<button class="btn btn-ghost btn-icon btn-sm ml-auto" aria-label="Clear selection" onclick={() => (selected = [])}><X /></button>
+			</div>
+		{/if}
+
+		{#if !data.monitors.length}
+			<div class="card">
+				<EmptyState icon={Activity} title="Nothing watched yet" body="Connect Pangolin and Arcane and Vigil finds your resources and containers by itself, or add a website, port, host or DNS name by hand.">
+					{#snippet action()}
+						<div class="flex flex-wrap justify-center gap-2">
+							{#if session.viewer?.role === 'admin'}<a class="btn btn-primary" href="/connections?add">Connect Pangolin or Arcane</a>{/if}
+							{#if editor}<button class="btn btn-secondary" onclick={() => (adding = true)}><Plus />Add a monitor</button>{/if}
+						</div>
+					{/snippet}
+				</EmptyState>
+			</div>
+		{:else}
+			<div class="card divide-y divide-border">
+				{#each shown as m (m.id)}
+					{@const cause = causeName(m)}
+					{@const affected = !m.causeId && m.status === 'down' ? affectedBy(m.id).length : 0}
+					<div class="group flex items-center gap-3 px-3 py-2.5 sm:px-4 {m.causeId ? 'bg-surface/50' : ''}">
+						{#if editor}
+							<input type="checkbox" class="accent-[var(--color-primary)] {selected.length ? '' : 'mouse:opacity-0 mouse:group-hover:opacity-100'}" checked={selected.includes(m.id)} onchange={() => toggle(m.id)} aria-label="Select {m.name}" />
+						{/if}
+						<StatusDot status={m.status} />
+						<a href="/m/{m.id}" class="min-w-0 flex-1">
+							<span class="flex items-center gap-2">
+								<span class="truncate text-[0.8125rem] font-medium {m.causeId ? 'text-muted-foreground' : ''}">{m.name}</span>
+								<KindIcon kind={m.kind} class="size-3.5" />
+								{#if m.config.channels && !m.config.channels.length}<span title="Sends no notifications"><BellOff class="size-3.5 text-muted-foreground" /></span>{/if}
+								{#each m.tags.slice(0, 3) as t (t)}<span class="badge max-sm:hidden">{t}</span>{/each}
+							</span>
+							<span class="block truncate text-xs text-muted-foreground">
+								{#if m.status === 'down' || m.status === 'pending' || (m.status === 'unknown' && m.causeId)}
+									<span class={m.causeId ? '' : 'text-danger'}>{cause ? `Because ${cause} is down` : m.lastMessage}</span>{#if m.statusSince && m.status === 'down'}{' · '}{since(m.statusSince)}{/if}{#if affected}{' · '}<span class="font-medium text-foreground">{affected} affected</span>{/if}
+								{:else}
+									{target(m)}{#if m.status === 'paused'}{' · paused'}{/if}
+								{/if}
+							</span>
+						</a>
+						<Beats beats={m.beats} slots={30} class="w-40 shrink-0 max-lg:hidden xl:w-56" />
+						<span class="w-14 shrink-0 text-right text-xs text-muted-foreground tabular-nums max-sm:hidden" title="Uptime, last 24 hours">{pct(m.uptime24h)}</span>
+						<span class="w-14 shrink-0 text-right text-xs text-muted-foreground tabular-nums max-md:hidden" title="Last response time">{m.lastLatencyMs != null && m.status === 'up' ? `${m.lastLatencyMs} ms` : ''}</span>
+					</div>
+				{:else}
+					<p class="px-4 py-8 text-center text-[0.8125rem] text-muted-foreground">Nothing matches.</p>
+				{/each}
+			</div>
+		{/if}
+
+		{#if gone.length}
+			<details class="card">
+				<summary class="cursor-pointer px-4 py-3 text-[0.8125rem] font-medium">{gone.length} no longer listed by their connection</summary>
+				<div class="divide-y divide-border border-t border-border">
+					{#each gone as m (m.id)}
+						<div class="flex items-center gap-3 px-4 py-2">
+							<KindIcon kind={m.kind} />
+							<a href="/m/{m.id}" class="min-w-0 flex-1 truncate text-[0.8125rem]">{m.name} <span class="text-xs text-muted-foreground">· {sourceName(m.sourceId)} · gone {since(m.goneAt)} ago</span></a>
+							{#if editor}<button class="btn btn-ghost btn-sm" onclick={() => bulk('delete', [m.id])}><Trash2 />Delete</button>{/if}
+						</div>
+					{/each}
+				</div>
+			</details>
+		{/if}
+	</div>
+</div>
+
+<MonitorDialog bind:open={adding} monitors={data.monitors} channels={data.channels} defaults={data.defaults} onsaved={(m) => goto(`/m/${m.id}`)} />

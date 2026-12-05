@@ -1,0 +1,329 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+/* Touch screens (phones, tablets): bigger targets, no keyboard hints. `touch:hidden`, `touch:h-11`… */
+@custom-variant touch (@media (pointer: coarse));
+@custom-variant mouse (@media (pointer: fine));
+
+/* The ·modern palette (pg·modern, octo·modern, debrief, Orbital, Wharf, Coffer, Saga) in watch-fire amber:
+   primary hue 75, clear of Wharf's sea green (165), Orbital's blue (255), Saga's violet (292) and Coffer's
+   garnet (335). Amber is the brand here, so --warning (a check failing, not yet down) moves to orange (45)
+   to stay apart from it; --success (Orbital's 150ish) and --danger are the family's. --info marks maintenance.
+   Status colour is used the family's way: text, and tinted fills with a fine edge (.badge-*, .tick), not solid blocks. */
+:root {
+	--background: oklch(99% 0.005 75);
+	--foreground: oklch(14.5% 0 0);
+	--card: oklch(100% 0 0);
+	--card-foreground: oklch(14.5% 0 0);
+	--surface: oklch(97.5% 0.006 75);
+	--muted: oklch(96% 0.005 75);
+	--muted-foreground: oklch(52% 0.01 75);
+	--accent: oklch(94% 0.02 75);
+	--accent-foreground: oklch(20.5% 0 0);
+	--border: oklch(90% 0.01 75);
+	--input: oklch(88% 0.012 75);
+	--primary: oklch(64% 0.15 70);
+	--primary-foreground: oklch(98.5% 0 0);
+	--primary-soft: oklch(64% 0.15 70 / 0.12);
+	--primary-ink: color-mix(in oklch, var(--primary) 80%, black);
+	--danger-ink: color-mix(in oklch, var(--danger) 86%, black);
+	--success: oklch(60% 0.15 150);
+	--warning: oklch(66% 0.18 45);
+	--info: oklch(60% 0.13 250);
+	--danger: oklch(58% 0.22 25);
+	/* Filled primary buttons: a deeper amber with depth, calmer than --primary (used for accents). */
+	--primary-solid-top: oklch(54% 0.11 75);
+	--primary-solid-bottom: oklch(48% 0.11 75);
+	--primary-solid-edge: oklch(42% 0.11 75);
+	/* Filled danger buttons: the same depth as primary, in red. */
+	--danger-solid-top: oklch(57% 0.19 25);
+	--danger-solid-bottom: oklch(51% 0.19 25);
+	--danger-solid-edge: oklch(44% 0.16 25);
+	/* Outlined (secondary) buttons: a faint raised surface with a visible edge. */
+	--secondary-top: oklch(100% 0 0);
+	--secondary-bottom: oklch(97% 0.005 75);
+	--secondary-edge: oklch(85% 0.014 75);
+	--secondary-highlight: oklch(100% 0 0 / 0.8);
+	--ring: var(--primary);
+	--glow: oklch(70% 0.12 75 / 0.13);
+	--shadow: 0 1px 3px 0 oklch(0% 0 0 / 0.06), 0 1px 2px -1px oklch(0% 0 0 / 0.06);
+	--shadow-lg: 0 12px 32px -8px oklch(30% 0.05 75 / 0.18), 0 2px 6px oklch(0% 0 0 / 0.05);
+	--syntax-keyword: oklch(52% 0.12 75);
+	--syntax-string: oklch(52% 0.14 265);
+	--syntax-number: oklch(58% 0.16 50);
+	--syntax-comment: oklch(62% 0.01 75);
+	--syntax-type: oklch(55% 0.13 230);
+	--syntax-function: oklch(55% 0.15 320);
+	color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+	--background: oklch(12% 0.01 75);
+	--foreground: oklch(98.5% 0 0);
+	--card: oklch(14.5% 0.012 75);
+	--card-foreground: oklch(98.5% 0 0);
+	--surface: oklch(13.2% 0.011 75);
+	--muted: oklch(18% 0.01 75);
+	--muted-foreground: oklch(64% 0.012 75);
+	--accent: oklch(20% 0.02 75);
+	--accent-foreground: oklch(98.5% 0 0);
+	--border: oklch(22% 0.012 75);
+	--input: oklch(25% 0.014 75);
+	--primary: oklch(80% 0.145 78);
+	--primary-foreground: oklch(98.5% 0 0);
+	--primary-soft: oklch(80% 0.145 78 / 0.14);
+	--primary-ink: color-mix(in oklch, var(--primary) 50%, white);
+	--danger-ink: color-mix(in oklch, var(--danger) 62%, white);
+	--primary-solid-top: oklch(54% 0.11 75);
+	--primary-solid-bottom: oklch(47% 0.11 75);
+	--primary-solid-edge: oklch(40% 0.11 75);
+	--danger-solid-top: oklch(55% 0.17 25);
+	--danger-solid-bottom: oklch(48% 0.17 25);
+	--danger-solid-edge: oklch(41% 0.14 25);
+	--secondary-top: oklch(23% 0.014 75);
+	--secondary-bottom: oklch(19.5% 0.012 75);
+	--secondary-edge: oklch(31% 0.016 75);
+	--secondary-highlight: oklch(100% 0 0 / 0.06);
+	--success: oklch(72% 0.16 150);
+	--warning: oklch(74% 0.17 48);
+	--info: oklch(72% 0.12 250);
+	--danger: oklch(68% 0.2 25);
+	--glow: oklch(65% 0.12 75 / 0.2);
+	--shadow: 0 1px 3px 0 oklch(0% 0 0 / 0.3), 0 1px 2px -1px oklch(0% 0 0 / 0.3);
+	--shadow-lg: 0 16px 40px -12px oklch(0% 0 0 / 0.6), 0 0 0 1px oklch(100% 0 0 / 0.02);
+	--syntax-keyword: oklch(78% 0.12 75);
+	--syntax-string: oklch(80% 0.1 265);
+	--syntax-number: oklch(82% 0.12 60);
+	--syntax-comment: oklch(52% 0.015 75);
+	--syntax-type: oklch(78% 0.1 220);
+	--syntax-function: oklch(78% 0.13 330);
+	color-scheme: dark;
+}
+
+@theme inline {
+	--font-sans: 'Geist Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+	--font-mono: 'Geist Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
+	--color-background: var(--background);
+	--color-foreground: var(--foreground);
+	--color-card: var(--card);
+	--color-card-foreground: var(--card-foreground);
+	--color-surface: var(--surface);
+	--color-muted: var(--muted);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-accent: var(--accent);
+	--color-accent-foreground: var(--accent-foreground);
+	--color-border: var(--border);
+	--color-input: var(--input);
+	--color-primary: var(--primary);
+	--color-primary-foreground: var(--primary-foreground);
+	--color-primary-soft: var(--primary-soft);
+	--color-success: var(--success);
+	--color-warning: var(--warning);
+	--color-info: var(--info);
+	--color-danger: var(--danger);
+	--color-ring: var(--ring);
+	--radius-lg: 0.5rem;
+	--radius-xl: 0.75rem;
+	--radius-2xl: 1rem;
+	--shadow-surface: var(--shadow);
+	--shadow-surface-lg: var(--shadow-lg);
+}
+
+@layer base {
+	* {
+		border-color: var(--border);
+	}
+	html,
+	body {
+		height: 100%;
+	}
+	body {
+		background: var(--background);
+		color: var(--foreground);
+		font-family: var(--font-sans);
+		font-feature-settings: 'ss01', 'cv11';
+		-webkit-font-smoothing: antialiased;
+	}
+	::selection {
+		background: var(--primary-soft);
+	}
+	:focus-visible {
+		outline: 2px solid var(--ring);
+		outline-offset: 2px;
+	}
+	* {
+		scrollbar-width: thin;
+		scrollbar-color: var(--input) transparent;
+	}
+}
+
+@layer components {
+	/* Tinted buttons: a translucent fill of the button's colour with a fine edge of the same,
+	   so they sit on the page instead of standing out of it. No gradients and no press shrink. */
+	.btn {
+		@apply relative inline-flex h-9 shrink-0 items-center justify-center gap-2 overflow-hidden rounded-[7px] px-4 text-[0.8125rem] font-medium whitespace-nowrap outline-none backdrop-blur-sm transition-colors duration-150 select-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 has-[>svg]:px-3.5 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0;
+	}
+	.btn-primary {
+		color: var(--primary-ink);
+		background: color-mix(in oklch, var(--primary) 16%, transparent);
+		box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--primary) 40%, transparent);
+	}
+	.btn-primary:hover {
+		background: color-mix(in oklch, var(--primary) 26%, transparent);
+	}
+	.btn-secondary {
+		@apply text-foreground;
+		background: color-mix(in oklch, var(--foreground) 4%, transparent);
+		box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--foreground) 13%, transparent);
+	}
+	.btn-secondary:hover {
+		background: color-mix(in oklch, var(--foreground) 8%, transparent);
+	}
+	.btn-ghost {
+		@apply text-muted-foreground hover:bg-accent hover:text-foreground;
+	}
+	.btn-danger {
+		color: var(--danger-ink);
+		background: color-mix(in oklch, var(--danger) 13%, transparent);
+		box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--danger) 38%, transparent);
+	}
+	.btn-danger:hover {
+		background: color-mix(in oklch, var(--danger) 22%, transparent);
+	}
+	/* Outlined danger: the danger edge and label without the fill, until hovered. */
+	.btn-danger-outline {
+		color: var(--danger-ink);
+		box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--danger) 38%, transparent);
+	}
+	.btn-danger-outline:hover {
+		background: color-mix(in oklch, var(--danger) 13%, transparent);
+	}
+	/* Compact size for dense toolbars (grid, editor, tables). */
+	.btn-sm {
+		@apply h-7 gap-1.5 rounded-md px-2.5 text-xs has-[>svg]:px-2 [&_svg]:size-3.5;
+	}
+	.btn-icon {
+		@apply size-9 px-0 has-[>svg]:px-0;
+	}
+	.btn-icon.btn-sm {
+		@apply size-7 px-0 has-[>svg]:px-0;
+	}
+	.input {
+		@apply h-9 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground shadow-surface transition-colors outline-none placeholder:text-muted-foreground/70 focus:border-primary focus:ring-3 focus:ring-primary/20 disabled:opacity-60;
+	}
+	select.input {
+		@apply appearance-none pr-8;
+		background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23888' stroke-width='2' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+		background-repeat: no-repeat;
+		background-position: right 0.6rem center;
+	}
+	.label {
+		@apply mb-1.5 block text-xs font-medium text-muted-foreground;
+	}
+	.card {
+		@apply rounded-xl border border-border bg-card text-card-foreground shadow-surface;
+	}
+	.badge {
+		@apply inline-flex h-5 items-center gap-1 rounded-md border border-border bg-muted px-1.5 text-[0.6875rem] font-medium whitespace-nowrap text-muted-foreground [&_svg]:size-3;
+	}
+	.badge-primary {
+		@apply border-primary/30 bg-primary-soft text-primary;
+	}
+	.badge-success {
+		@apply border-success/30 bg-success/10 text-success;
+	}
+	.badge-warning {
+		@apply border-warning/30 bg-warning/10 text-warning;
+	}
+	.badge-danger {
+		@apply border-danger/30 bg-danger/10 text-danger;
+	}
+	.badge-info {
+		@apply border-info/30 bg-info/10 text-info;
+	}
+	/* Check marks (the last-checks strips, the 90-day bars) and status pips: like the rest of the
+	   components, a see-through fill with a firmer edge in the status colour, never a solid block. */
+	.tick {
+		border-radius: 2px;
+		background: color-mix(in oklch, var(--tick) var(--tick-fill), transparent);
+		box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--tick) var(--tick-edge), transparent);
+	}
+	.tick-up {
+		--tick: var(--success);
+		--tick-fill: 14%;
+		--tick-edge: 45%;
+	}
+	.tick-pending {
+		--tick: var(--warning);
+		--tick-fill: 18%;
+		--tick-edge: 60%;
+	}
+	.tick-down {
+		--tick: var(--danger);
+		--tick-fill: 22%;
+		--tick-edge: 65%;
+	}
+	.tick-maintenance {
+		--tick: var(--info);
+		--tick-fill: 14%;
+		--tick-edge: 45%;
+	}
+	.tick-none {
+		--tick: var(--foreground);
+		--tick-fill: 4%;
+		--tick-edge: 10%;
+	}
+	.pip {
+		display: inline-block;
+		flex-shrink: 0;
+		width: 0.625rem;
+		height: 0.625rem;
+		border-radius: 9999px;
+		background: color-mix(in oklch, var(--pip, var(--muted-foreground)) 22%, transparent);
+		box-shadow: inset 0 0 0 1.5px color-mix(in oklch, var(--pip, var(--muted-foreground)) 60%, transparent);
+	}
+	.pip-success {
+		--pip: var(--success);
+	}
+	.pip-warning {
+		--pip: var(--warning);
+	}
+	.pip-danger {
+		--pip: var(--danger);
+	}
+	.pip-info {
+		--pip: var(--info);
+	}
+	.pip-primary {
+		--pip: var(--primary);
+	}
+	.kbd {
+		@apply inline-flex h-5 min-w-5 items-center justify-center rounded border border-border bg-muted px-1 font-mono text-[0.625rem] text-muted-foreground;
+	}
+	.glow-top {
+		background-image: radial-gradient(50% 60% at 50% 0, var(--glow), transparent 70%);
+	}
+	.dot-grid {
+		background-image: radial-gradient(var(--border) 1px, transparent 1px);
+		background-size: 18px 18px;
+	}
+	.mask-fade {
+		mask-image: radial-gradient(80% 70% at 50% 0, #000 30%, transparent 75%);
+	}
+}
+
+/* Text and spacing are rem-based; desktops with a mouse get a slightly larger scale. */
+@media (min-width: 1024px) and (pointer: fine) {
+	html {
+		font-size: 106.25%;
+	}
+}
+
+@layer utilities {
+	/* Addresses and ids: monospace, slightly smaller. */
+	.hash {
+		@apply font-mono text-[0.75rem] tracking-tight tabular-nums;
+	}
+}

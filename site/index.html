@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+	<title>Vigil · Uptime monitoring that finds what to watch</title>
+	<meta name="description" content="Self-hosted uptime monitoring that discovers your Pangolin resources and Arcane containers, links them, and sends one alert per outage to Slack, email, SMS, ntfy and more." />
+	<link rel="icon" href="logo.svg" />
+	<link rel="preconnect" href="https://fonts.googleapis.com" />
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" />
+	<link rel="stylesheet" href="assets/site.css" />
+</head>
+<body>
+	<header class="top">
+		<div class="wrap">
+			<a class="brand" href="./"><img src="logo.svg" alt="" />Vigil</a>
+			<nav>
+				<a href="docs/index.html">Docs</a>
+				<a class="hide-sm" href="docs/install.html">Install</a>
+				<a class="hide-sm" href="docs/connections.html">Pangolin and Arcane</a>
+				<a href="https://github.com/vitafortis/vigil">GitHub</a>
+			</nav>
+		</div>
+	</header>
+
+	<main class="wrap">
+		<section class="hero">
+			<h1>Keeps watch, and tells you once</h1>
+			<p>Self-hosted uptime monitoring that asks Pangolin and Arcane what you run, watches every resource and container by itself, and when a host goes down sends one message naming it, not forty.</p>
+			<div class="ctas">
+				<a class="btn primary" href="docs/install.html">Install with Docker</a>
+				<a class="btn" href="docs/index.html">Read the docs</a>
+			</div>
+			<img class="shot" src="screenshots/overview.png" alt="Vigil's monitors: what's down at the top, with what's down because of it" width="1440" height="1000" />
+		</section>
+
+		<section class="feature">
+			<div class="text">
+				<h3>Finds what to watch</h3>
+				<p>Connect Pangolin (Cloud or self-hosted) and Arcane with an API key each. Vigil keeps up as you add and remove things.</p>
+				<ul>
+					<li><b>Pangolin resources</b>: Pangolin's own target health checks and site tunnels, plus the public address checked from outside.</li>
+					<li><b>Arcane containers</b> on every environment: stopped, restarting, or unhealthy by their Docker healthcheck.</li>
+					<li>Skip a container with the label <code>vigil.ignore=true</code>; tag it with <code>vigil.tags=media</code>.</li>
+				</ul>
+			</div>
+			<img src="screenshots/connections.png" alt="Pangolin and Arcane connections" loading="lazy" />
+		</section>
+
+		<section class="feature">
+			<div class="text">
+				<h3>One outage, one alert</h3>
+				<p>Containers depend on their Docker host; Pangolin resources depend on their site's tunnel and on the container their target points at. When the root goes down, you hear about the root, with everything it took along listed underneath. When it comes back, one recovery.</p>
+			</div>
+			<img src="screenshots/monitor.png" alt="A stopped container, with the Pangolin resource that depends on it" loading="lazy" />
+		</section>
+
+		<section style="padding-block: 1rem 3.5rem">
+			<div class="grid3">
+				<div class="tile"><h4>Your own checks too</h4><p>HTTP(S) with keyword, JSON and status-code matching and certificate warnings; TCP ports; ping; DNS records.</p></div>
+				<div class="tile"><h4>Everywhere you look</h4><p>Slack, Discord, Teams, email, text messages through Twilio, ntfy, Gotify, Telegram, Pushover, Matrix, Apprise and any webhook. Rules send each alert where it belongs.</p></div>
+				<div class="tile"><h4>Calm by default</h4><p>Down after a few failed checks in a row, rechecked quickly while failing, reminders while it stays down, and maintenance windows that keep planned work quiet.</p></div>
+				<div class="tile"><h4>Status pages</h4><p>A public page for the people who use your services: what's up now, 90 days of history, planned maintenance. Nothing else in Vigil is exposed.</p></div>
+				<div class="tile"><h4>Who watches the watcher</h4><p>Run it on the NAS, away from the server it watches, and give it a heartbeat URL: an outside dead man's switch tells you if Vigil itself stops.</p></div>
+				<div class="tile"><h4>Sign-in your way</h4><p>A local admin, single sign-on with any OpenID Connect provider, or your reverse proxy's forward auth, with admin, member and viewer roles.</p></div>
+			</div>
+		</section>
+
+		<section class="start">
+			<div>
+				<h2>Up in a minute</h2>
+				<p>All you need is Docker (an Unraid template is in the repository). Create the admin in the browser, connect Pangolin and Arcane, and add a notification channel.</p>
+				<a class="btn" href="docs/install.html">Installation guide</a>
+			</div>
+			<pre><code>mkdir vigil &amp;&amp; cd vigil
+curl -fsSLO https://raw.githubusercontent.com/vitafortis/vigil/main/compose.yaml
+docker compose up -d
+# then open http://&lt;your-host&gt;:3080</code></pre>
+		</section>
+	</main>
+
+	<footer>
+		<div class="wrap">
+			<span>Vigil is open source under Apache 2.0.</span>
+			<span><a href="docs/index.html">Docs</a> · <a href="https://github.com/vitafortis/vigil">GitHub</a> · <a href="https://github.com/vitafortis/vigil/pkgs/container/vigil">Image</a></span>
+		</div>
+	</footer>
+</body>
+</html>

@@ -1,0 +1,29 @@
+node_modules
+
+# Output
+.output
+/.svelte-kit
+/build
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Env
+.env
+.env.*
+!.env.example
+
+# Vite
+vite.config.js.timestamp-*
+vite.config.ts.timestamp-*
+
+# Local app data (store, key file, session workspaces)
+/data
+
+# pnpm store when installed through corepack in this folder
+/.pnpm-store
+
+# Docs site build
+/_site
+/scripts/node_modules

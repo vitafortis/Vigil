@@ -1,0 +1,34 @@
+# Vigil — uptime monitoring that finds what to watch in Pangolin and Arcane, and tells you
+# when something goes down.
+#
+#   docker compose up -d
+#   open http://<this-host>:3080 and create the admin account
+#
+# Run it somewhere other than the machines it watches (a NAS, a Pi), so it can still tell you
+# when they're gone. Connections, monitors, notifications and people are set up in the web UI.
+services:
+  vigil:
+    image: ghcr.io/vitafortis/vigil:latest
+    container_name: vigil
+    restart: unless-stopped
+    ports:
+      - "3080:3000"
+    # All optional.
+    # environment:
+      # Create the admin here instead of in the setup screen.
+      # VIGIL_ADMIN_EMAIL: you@example.com
+      # VIGIL_ADMIN_PASSWORD: ${VIGIL_ADMIN_PASSWORD}
+      # Manage the credential encryption key yourself. Otherwise a random key is
+      # generated at /data/secret.key: back up the vigil-data volume.
+      # VIGIL_SECRET_KEY: change-me-to-a-long-random-string
+      # Behind a reverse proxy that terminates TLS.
+      # PROTOCOL_HEADER: x-forwarded-proto
+      # HOST_HEADER: x-forwarded-host
+      # The time zone maintenance windows are written in.
+      # TZ: America/New_York
+    volumes:
+      # The database (monitors, history, users, encrypted API keys and channel secrets) and the key file.
+      - vigil-data:/data
+
+volumes:
+  vigil-data:
