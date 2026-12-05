@@ -1,8 +1,9 @@
 <script lang="ts">
 	/**
-	 * Vigil: a watch-fire, the flame someone keeps burning through the night. The flame sways and
-	 * its core flickers; still when `still`, or when motion is turned off. static/favicon.svg is
-	 * the still frame.
+	 * Vigil: a brazier kept burning through the night, drawn like the rest of the family (a dark
+	 * tile, a ring in the brand colour, a white mark, one amber accent). The flame flickers, its
+	 * core licks at a different pace and now and then a spark rises; still when `still`, or when
+	 * motion is turned off. static/favicon.svg and docs/logo.svg are the still frame.
 	 */
 	let { size = 28, still = false }: { size?: number; still?: boolean } = $props();
 	// Gradient ids must be unique per instance; the logo appears more than once on some pages.
@@ -11,80 +12,95 @@
 
 <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" class="shrink-0" class:still>
 	<defs>
-		<linearGradient id="{id}-bg" x1="0" y1="0" x2="0" y2="1">
-			<stop offset="0" stop-color="#2a1d0c" />
-			<stop offset="1" stop-color="#140d05" />
+		<linearGradient id="{id}-bg" x1="0" y1="0" x2="1" y2="1">
+			<stop offset="0" stop-color="#2a1f0e" />
+			<stop offset="1" stop-color="#130d05" />
 		</linearGradient>
-		<linearGradient id="{id}-flame" x1="0" y1="1" x2="0" y2="0">
-			<stop offset="0" stop-color="#f59e0b" />
-			<stop offset="0.6" stop-color="#fbbf24" />
-			<stop offset="1" stop-color="#fde68a" />
-		</linearGradient>
-		<radialGradient id="{id}-glow" cx="0.5" cy="0.62" r="0.5">
-			<stop offset="0" stop-color="#f59e0b" stop-opacity="0.45" />
-			<stop offset="1" stop-color="#f59e0b" stop-opacity="0" />
-		</radialGradient>
 	</defs>
 	<rect width="32" height="32" rx="8" fill="url(#{id}-bg)" />
-	<rect x="0.5" y="0.5" width="31" height="31" rx="7.5" fill="none" stroke="#fbbf24" stroke-opacity="0.18" />
-	<circle cx="16" cy="19" r="12" fill="url(#{id}-glow)" class="glow" />
-	<!-- the brazier -->
-	<path d="M9.5 23.5h13l-1.6 3.2a1 1 0 0 1-.9.55h-8a1 1 0 0 1-.9-.55Z" fill="#fde68a" fill-opacity="0.85" />
-	<g class="flame">
-		<path d="M16 5.2c.6 3.1 3.1 4.7 4.6 7.2 1.6 2.6 1.5 6 -.4 8.3a5.6 5.6 0 0 1-8.4 0c-1.9-2.3-2-5.4-.6-7.9.6-1.1 1.5-2 2.3-3 .5 1.3 1.2 2.1 2.1 2.6-.3-2.6-.1-4.9.4-7.2Z" fill="url(#{id}-flame)" />
-		<path class="core" d="M16 13.4c.5 1.6 2.4 2.6 2.4 4.9a2.4 2.4 0 0 1-4.8 0c0-1.3.7-2 1.3-2.7.2.6.5 1 .9 1.2-.1-1.2 0-2.4.2-3.4Z" fill="#fff7e0" />
+	<rect x="0.5" y="0.5" width="31" height="31" rx="7.5" fill="none" stroke="#f0a92e" stroke-opacity="0.25" />
+	<circle cx="16" cy="16" r="10" fill="none" stroke="#f0a92e" stroke-opacity="0.5" stroke-width="1.6" />
+	<!-- scaled down so the brazier sits inside the ring -->
+	<g transform="translate(16 16.2) scale(.82) translate(-16 -16)">
+		<circle class="spark" cx="17.6" cy="9.6" r="0.6" fill="#f5b13d" />
+		<path
+			class="flame"
+			d="M16 7.6c.6 2.2 2.5 3.4 3.5 5.3 1 1.8.9 3.9-.2 5.5h-6.6c-1.1-1.6-1.2-3.7-.2-5.4.5-.8 1.05-1.4 1.6-2 .35.9.85 1.5 1.5 1.85-.2-1.8-.1-3.5.4-5.25Z"
+			fill="#f5b13d"
+		/>
+		<path class="core" d="M16 13c.4 1.2 1.9 2.1 1.9 3.8 0 .6-.15 1.1-.4 1.6h-3c-.25-.5-.4-1-.4-1.6 0-1 .5-1.6 1-2.1.15.45.4.75.7.9-.05-1 .05-1.85.2-2.6Z" fill="#fff4dc" />
+		<!-- the brazier -->
+		<path d="M10.2 18.4h11.6c-.4 2.3-2.5 3.8-5.8 3.8s-5.4-1.5-5.8-3.8Z" fill="#fff" />
+		<path d="M13.4 22.1 12.3 24.4M18.6 22.1l1.1 2.3" stroke="#fff" stroke-width="1.5" stroke-linecap="round" />
 	</g>
 </svg>
 
 <style>
+	/* Both rise from the bowl's rim, so the flame never lifts off it. */
 	.flame {
-		transform-origin: 16px 22px;
-		animation: sway 3.2s ease-in-out infinite;
+		transform-origin: 16px 18.4px;
+		animation: flicker 2.3s ease-in-out infinite;
 	}
 	.core {
-		transform-origin: 16px 19px;
-		animation: flicker 1.7s ease-in-out infinite;
+		transform-origin: 16px 18.4px;
+		animation: lick 1.3s ease-in-out infinite;
 	}
-	.glow {
-		animation: breathe 3.2s ease-in-out infinite;
-	}
-	@keyframes sway {
-		0%,
-		100% {
-			transform: rotate(-2deg) scaleY(1);
-		}
-		50% {
-			transform: rotate(2deg) scaleY(1.04);
-		}
+	.spark {
+		opacity: 0;
+		animation: rise 3.4s ease-out infinite 0.8s;
 	}
 	@keyframes flicker {
 		0%,
 		100% {
-			transform: scale(1);
-			opacity: 1;
+			transform: scale(1, 1) skewX(0deg);
 		}
-		40% {
-			transform: scale(0.9, 1.08);
-			opacity: 0.85;
+		20% {
+			transform: scale(0.97, 1.06) skewX(-2deg);
+		}
+		45% {
+			transform: scale(1.03, 0.95) skewX(1.5deg);
 		}
 		70% {
-			transform: scale(1.05, 0.95);
+			transform: scale(0.98, 1.04) skewX(2.5deg);
 		}
 	}
-	@keyframes breathe {
-		50% {
-			opacity: 0.7;
+	@keyframes lick {
+		0%,
+		100% {
+			transform: scale(1, 1);
+			opacity: 1;
+		}
+		35% {
+			transform: scale(0.88, 1.12) skewX(3deg);
+			opacity: 0.85;
+		}
+		65% {
+			transform: scale(1.06, 0.92) skewX(-2deg);
+		}
+	}
+	@keyframes rise {
+		0% {
+			opacity: 0;
+			transform: translate(0, 1px);
+		}
+		10% {
+			opacity: 1;
+		}
+		45%,
+		100% {
+			opacity: 0;
+			transform: translate(1.4px, -4px);
 		}
 	}
 	.still .flame,
 	.still .core,
-	.still .glow {
+	.still .spark {
 		animation: none;
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.flame,
 		.core,
-		.glow {
+		.spark {
 			animation: none;
 		}
 	}
