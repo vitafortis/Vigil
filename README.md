@@ -33,7 +33,7 @@
 - **Status pages**: public pages at `/status/<name>` for the people who use your services. They show what's up, 90 days of daily uptime, planned maintenance and recent outages, and nothing else from Vigil.
 - **Heartbeat**: Vigil pings a dead man's switch (healthchecks.io, Uptime Kuma push, Cronitor) every minute, so you hear about it when Vigil itself, or the machine it runs on, stops.
 - **Sign-in your way**: a local admin, single sign-on with any OpenID Connect provider, or your reverse proxy's forward auth, with rules for **admins**, **members** (monitors, maintenance, status pages) and **viewers**.
-- **Encrypted secrets**: API keys, webhook URLs, tokens and passwords are sealed with AES-256-GCM and never sent back to the browser.
+- **Encrypted secrets**: API keys, tokens and passwords are sealed with AES-256-GCM and never sent back to the browser.
 - **⌘K** finds any monitor or page. **Light and dark**, phone-friendly, on the same design system as Orbital, Wharf, Coffer, Atrium and Saga, in amber (hue 75).
 
 ## Run it

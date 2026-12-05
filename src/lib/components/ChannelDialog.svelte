@@ -24,9 +24,9 @@
 
 	/** What each service needs. Secrets are stored encrypted and never sent back. */
 	const FIELDS: Record<ChannelKind, { help: string; fields: Field[] }> = {
-		slack: { help: 'Slack → Apps → Incoming Webhooks → Add to a channel, and copy its webhook URL.', fields: [{ key: 'webhook', secret: 'webhook', label: 'Webhook URL', placeholder: 'https://hooks.slack.com/services/…', mono: true, wide: true }] },
-		discord: { help: 'Discord → channel settings → Integrations → Webhooks → New Webhook → Copy URL.', fields: [{ key: 'webhook', secret: 'webhook', label: 'Webhook URL', placeholder: 'https://discord.com/api/webhooks/…', mono: true, wide: true }] },
-		teams: { help: 'Teams → the channel → Workflows → "Post to a channel when a webhook request is received", and copy its URL.', fields: [{ key: 'webhook', secret: 'webhook', label: 'Workflow URL', mono: true, wide: true }] },
+		slack: { help: 'Slack → Apps → Incoming Webhooks → Add to a channel, and copy its webhook URL.', fields: [{ key: 'url', label: 'Webhook URL', placeholder: 'https://hooks.slack.com/services/…', mono: true, wide: true }] },
+		discord: { help: 'Discord → channel settings → Integrations → Webhooks → New Webhook → Copy URL.', fields: [{ key: 'url', label: 'Webhook URL', placeholder: 'https://discord.com/api/webhooks/…', mono: true, wide: true }] },
+		teams: { help: 'Teams → the channel → Workflows → "Post to a channel when a webhook request is received", and copy its URL.', fields: [{ key: 'url', label: 'Workflow URL', mono: true, wide: true }] },
 		email: {
 			help: 'Any SMTP server: Gmail or Fastmail with an app password, your provider, or a relay on your LAN.',
 			fields: [

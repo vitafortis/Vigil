@@ -1,6 +1,6 @@
 # Notifications
 
-Add channels under **Notifications → Add channel**. **Send a test** before saving. Secrets (webhook URLs, tokens, passwords) are stored encrypted and never shown again; leave them blank when editing to keep them.
+Add channels under **Notifications → Add channel**. **Send a test** before saving. Secrets (tokens, passwords, Apprise URLs) are stored encrypted and never shown again; leave them blank when editing to keep them. Slack, Discord and Teams webhook URLs are ordinary settings you can see and edit.
 
 ## Channels
 
