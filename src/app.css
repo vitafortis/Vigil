@@ -7,7 +7,7 @@
 @custom-variant touch (@media (pointer: coarse));
 @custom-variant mouse (@media (pointer: fine));
 
-/* The ·modern palette (pg·modern, octo·modern, debrief, Orbital, Wharf, Coffer, Saga) in watch-fire amber:
+/* The ·modern palette (Lanthorn, octo·modern, debrief, Orbital, Wharf, Coffer, Saga) in watch-fire amber:
    primary hue 75, clear of Wharf's sea green (165), Orbital's blue (255), Saga's violet (292) and Coffer's
    garnet (335). Amber is the brand here, so --warning (a check failing, not yet down) moves to orange (45)
    to stay apart from it; --success (Orbital's 150ish) and --danger are the family's. --info marks maintenance.
