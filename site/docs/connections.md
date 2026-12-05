@@ -1,0 +1,72 @@
+# Pangolin and Arcane
+
+A connection lets Vigil ask Pangolin or Arcane what you run. Add one under **Connections → Add connection**, then **Test** before saving. Saving syncs it straight away.
+
+## Pangolin
+
+Vigil reads Pangolin's **Integration API**, which Pangolin Cloud and self-hosted Pangolin both have.
+
+1. In Pangolin, open the organization, **API Keys → Generate API Key**. Give it these permissions: **List Resources**, **List Targets** and **List Sites**. Nothing else: Vigil only reads.
+2. In Vigil:
+   - **API address**: `https://api.pangolin.net/v1` for Pangolin Cloud. Self-hosted Pangolin serves it on its integration API port, under `/v1`. You may need to turn the integration API on in Pangolin's config first.
+   - **Organization ID**: the part after the domain in Pangolin's dashboard address, `/<org-id>/settings`.
+   - **API key**: the whole key, `<id>.<secret>`.
+
+What it finds:
+
+- **Sites** (Newt or WireGuard tunnels): down when Pangolin says the site is offline. Local sites have no tunnel and aren't listed.
+- **Resources**: each enabled one. A resource is down when:
+  - its targets' **health checks** say unhealthy;
+  - its site is offline;
+  - or, with **Also check each address from here** on (the default), when its public address doesn't answer as it should.
+
+To check a health endpoint instead of the resource's root, edit the resource and set a **Health path** such as `/health` or `/api/status?full=1`. It belongs to you: syncs keep the address current and leave the path alone. The headers, status codes, keyword and JSON options under **HTTP options** apply to that request too.
+
+### Resources behind Pangolin's sign-in
+
+A resource behind Pangolin SSO answers anonymous visitors with a sign-in page. So with the address check alone, Vigil sees that *Pangolin* is up, not the app. For that:
+
+- **Turn on health checks for the targets** in Pangolin (the resource's target settings). Pangolin then checks the app itself and tells Vigil. This is the best option.
+- Or add a resource **rule** in Pangolin that lets a health path through without signing in, such as `PATH /health → Allow`. Then set that path as the resource's **Health path** in Vigil.
+
+By default, `200-399,401,403` count as up for resources, and redirects aren't followed. A sign-in redirect therefore counts as up, while `502`, `503` and `504` (Pangolin can't reach the target) count as down. You can change this per connection or per resource.
+
+## Arcane
+
+Vigil needs **Arcane 3.0 or newer**. Arcane 3.0 moved its API to `/api/agents`.
+
+1. In Arcane, **Settings → API Keys → Create API Key**. The key starts with `arc_`.
+2. In Vigil, enter the address you open Arcane at (`http://192.168.1.20:3552`) and the key. **Test** lists the environments. Tick the ones to watch; if you tick none, all of them are watched.
+
+What it finds:
+
+- **Environments** (the Docker hosts Arcane manages, including its own): down when Arcane says one is offline.
+- **Containers** on each: down when one is stopped, restarting or paused, or (unless you turn it off for that container) when its Docker healthcheck says unhealthy. Containers are matched by name, so a container that's recreated, for example by `docker compose up` or an image update, keeps its history.
+
+Labels on a container:
+
+| Label | Effect |
+|---|---|
+| `vigil.ignore=true` | Not watched, not listed. |
+| `vigil.tags=media,critical` | Tags for filters, notification rules and maintenance windows. |
+
+## How things are linked
+
+At every sync, Vigil works out what each monitor depends on:
+
+- A **container** depends on its **environment**, and the environment on the **Arcane connection** itself.
+- A **Pangolin resource** depends on its **site**, and on the **container** its target points at. A target matches a container in either of these ways:
+  - its host is the container's name, compose service, network alias or IP address. This is the usual case when Newt runs in the same Docker network.
+  - its host is an IP address and exactly one container publishes its port.
+- A **site** depends on the **Pangolin connection**.
+
+So if the server running Arcane and Newt goes down, you get one message: the Arcane connection and the Newt site are down, and every container and resource behind them is listed as affected. The [notifications](notifications.html) page has an example.
+
+Your own monitors can depend on anything. Pick it in the monitor's **Depends on**.
+
+## New things and gone things
+
+- **Watch new things right away** (on by default): what appears in Pangolin or Arcane is watched at the next sync. If you turn it off, new things wait on the Monitors page until someone clicks **Watch** or **Ignore**.
+- **Ignore** a discovered monitor to stop watching it. It stays ignored at later syncs. Find ignored monitors with the *Ignored* status filter.
+- When something disappears from Pangolin or Arcane, its monitor is listed as **no longer listed** (with its history), for you to delete.
+- **Skip these names** (`*-backup`, `watchtower`) keeps things from being discovered at all.
