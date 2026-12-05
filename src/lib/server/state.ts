@@ -18,9 +18,9 @@ export type Next = {
 	changed: boolean;
 	/** The settled status this replaced. */
 	from: MonitorStatus;
-	notify: 'down' | 'up' | null;
-	/** 1 up, 0 down, 2 pending, 3 maintenance; null: not recorded. */
-	beat: 0 | 1 | 2 | 3 | null;
+	notify: 'down' | 'partial' | 'up' | null;
+	/** 1 up, 0 down, 2 pending, 3 maintenance, 4 partial; null: not recorded. */
+	beat: 0 | 1 | 2 | 3 | 4 | null;
 };
 
 /**
@@ -34,7 +34,12 @@ export function nextState(prev: Prev, r: CheckResult, cause: string | null, main
 	let causeId: string | null = null;
 	let beat: Next['beat'];
 
-	if (r.ok === true) {
+	if (r.ok === true && r.partial) {
+		// Partly down waits out the retries like down does (a project's containers already have).
+		failures++;
+		status = failures >= Math.max(1, prev.retries) || from === 'partial' || from === 'down' ? 'partial' : 'pending';
+		beat = status === 'partial' ? 4 : 2;
+	} else if (r.ok === true) {
 		failures = 0;
 		status = 'up';
 		beat = 1;
@@ -63,7 +68,8 @@ export function nextState(prev: Prev, r: CheckResult, cause: string | null, main
 	const changed = settledNow !== from;
 	let notify: Next['notify'] = null;
 	if (changed && status === 'down') notify = 'down';
-	else if (changed && status === 'up' && (from === 'down' || from === 'unknown')) notify = 'up';
+	else if (changed && status === 'partial') notify = 'partial';
+	else if (changed && status === 'up' && (from === 'down' || from === 'partial' || from === 'unknown')) notify = 'up';
 	return { status, failures, causeId, changed, from, notify, beat };
 }
 
@@ -92,4 +98,19 @@ export function causeOf(m: Pick<Monitor, 'id' | 'dependsOn'>, byId: { get(id: st
 		frontier = next;
 	}
 	return found;
+}
+
+/**
+ * A compose project from its containers' statuses: up while none is down, down when all are,
+ * partial in between. Failing (not yet down) counts as up; paused and in-maintenance ones don't
+ * count, nor do unknown ones (not checked yet, or their environment is down).
+ */
+export function projectState(members: Pick<Monitor, 'name' | 'status'>[]): CheckResult {
+	const counted = members.filter((c) => c.status !== 'paused' && c.status !== 'maintenance' && c.status !== 'unknown');
+	if (!counted.length) return { ok: null, message: members.length ? 'No container has a status yet' : 'No watched containers' };
+	const down = counted.filter((c) => c.status === 'down').map((c) => c.name).sort();
+	const up = counted.length - down.length;
+	if (!down.length) return { ok: true, message: `${up} of ${counted.length} up` };
+	if (!up) return { ok: false, message: `All ${counted.length} down: ${down.join(', ')}` };
+	return { ok: true, partial: true, message: `${up} of ${counted.length} up · down: ${down.join(', ')}` };
 }

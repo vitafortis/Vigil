@@ -1,12 +1,18 @@
-import { checkUrl } from '#lib/monitors.ts';
+import { checkUrl, projectMembers } from '#lib/monitors.ts';
 import type { Monitor } from '#lib/types.ts';
 import { discoveredState } from '../sources/sync.ts';
+import { projectState } from '../state.ts';
+import { sourceMonitors } from '../store.ts';
 import { checkHttp } from './http.ts';
 import { checkDns, checkPing, checkTcp } from './net.ts';
 
-/** ok: up (true), down (false), or can't tell (null: no data, or what it depends on is down). */
+/**
+ * ok: up (true), down (false), or can't tell (null: no data, or what it depends on is down).
+ * partial (with ok true): some of it is down, a compose project with some containers down.
+ */
 export type CheckResult = {
 	ok: boolean | null;
+	partial?: boolean;
 	message: string;
 	latencyMs?: number | null;
 	cert?: { expiresAt: string; issuer: string | null } | null;
@@ -31,6 +37,9 @@ export async function runCheck(m: Monitor): Promise<CheckResult> {
 			if (!pub.ok) return pub;
 			return { ...pub, message: known.ok ? `${pub.message} · ${known.message}` : pub.message };
 		}
+		case 'arcane-project':
+			// What its containers' monitors say, so their retries, pauses and maintenance count.
+			return projectState(projectMembers(m, m.sourceId ? sourceMonitors(m.sourceId) : []).filter((c) => c.enabled && !c.ignored));
 		default:
 			return discoveredState(m);
 	}

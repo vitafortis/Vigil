@@ -260,6 +260,11 @@
 		--tick-fill: 18%;
 		--tick-edge: 60%;
 	}
+	.tick-partial {
+		--tick: var(--warning);
+		--tick-fill: 22%;
+		--tick-edge: 65%;
+	}
 	.tick-down {
 		--tick: var(--danger);
 		--tick-fill: 22%;

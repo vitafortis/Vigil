@@ -42,18 +42,19 @@ export type AuthSettings = {
 /**
  * What a monitor checks. The first four are added by hand; the rest are discovered from a
  * connection: Pangolin's resources (checked at their public address) and sites (Newt tunnels),
- * and Arcane's environments (Docker hosts) and containers. `connection` is the API itself.
+ * and Arcane's environments (Docker hosts), containers and compose projects (rolled up from their
+ * containers). `connection` is the API itself.
  */
-export type MonitorKind = 'http' | 'tcp' | 'ping' | 'dns' | 'connection' | 'pangolin-resource' | 'pangolin-site' | 'arcane-environment' | 'arcane-container';
+export type MonitorKind = 'http' | 'tcp' | 'ping' | 'dns' | 'connection' | 'pangolin-resource' | 'pangolin-site' | 'arcane-environment' | 'arcane-container' | 'arcane-project';
 
 export const MANUAL_KINDS: MonitorKind[] = ['http', 'tcp', 'ping', 'dns'];
 
 /**
  * up and down are confirmed; pending is failing but not yet for `retries` checks in a row;
- * maintenance is inside a window (checks run, alerts don't); paused isn't checked; unknown has
+ * partial is a compose project with some of its containers down (and some up); maintenance is inside a window (checks run, alerts don't); paused isn't checked; unknown has
  * no result yet, or can't be checked because something it depends on is down.
  */
-export type MonitorStatus = 'up' | 'down' | 'pending' | 'maintenance' | 'paused' | 'unknown';
+export type MonitorStatus = 'up' | 'down' | 'partial' | 'pending' | 'maintenance' | 'paused' | 'unknown';
 
 export type HttpMethod = 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'OPTIONS';
 
@@ -136,8 +137,8 @@ export type Monitor = {
 /** A monitor with what the list shows: the last checks and recent uptime. */
 export type MonitorSummary = Monitor & { beats: Beat[]; uptime24h: number | null };
 
-/** One check's result. `s`: 1 up, 0 down, 2 pending, 3 maintenance. */
-export type Beat = { at: number; s: 0 | 1 | 2 | 3; ms: number | null; msg?: string | null };
+/** One check's result. `s`: 1 up, 0 down, 2 pending, 3 maintenance, 4 partial. */
+export type Beat = { at: number; s: 0 | 1 | 2 | 3 | 4; ms: number | null; msg?: string | null };
 
 export type Uptime = { h24: number | null; d7: number | null; d30: number | null; d90: number | null };
 
@@ -170,7 +171,7 @@ export type SourceConfig = {
 	syncSeconds: number;
 	/** New things are monitored right away; off: they wait under Discovered for someone to accept. */
 	autoMonitor: boolean;
-	/** Names to skip ("*-backup", "watchtower"); Arcane also skips containers labelled vigil.ignore=true. */
+	/** Names to skip ("*-backup", "watchtower"; "project:test-*" for compose projects); Arcane also skips containers labelled vigil.ignore=true. */
 	exclude: string[];
 	/** Tags every monitor from here gets. */
 	tags: string[];

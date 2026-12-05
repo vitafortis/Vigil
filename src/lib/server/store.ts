@@ -119,7 +119,7 @@ function db(): DatabaseSync {
 			UNIQUE (source_id, external_id)
 		);
 
-		-- Every check, kept for keepChecksDays. s: 1 up, 0 down, 2 pending, 3 maintenance.
+		-- Every check, kept for keepChecksDays. s: 1 up, 0 down, 2 pending, 3 maintenance, 4 partial (counts as up).
 		CREATE TABLE IF NOT EXISTS beats (
 			monitor_id TEXT NOT NULL REFERENCES monitors(id) ON DELETE CASCADE,
 			at INTEGER NOT NULL,

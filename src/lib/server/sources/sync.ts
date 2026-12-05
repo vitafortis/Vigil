@@ -2,12 +2,13 @@
  * Discovery: asks each connection what exists, keeps one monitor per thing (created, renamed,
  * marked gone), links each to what it depends on, and keeps the latest state each reported in
  * memory for the checks to read. Arcane containers depend on their environment, environments on
- * the connection; Pangolin resources on their sites and on the Arcane containers their targets
+ * the connection; compose projects (two or more containers) roll up their containers; Pangolin resources on their sites and on the Arcane containers their targets
  * point at, so an outage is reported once, at its root.
  */
 import { isIP } from 'node:net';
 import type { Monitor, MonitorConfig, MonitorKind, Source } from '#lib/types.ts';
 import { anyGlob } from '#lib/glob.ts';
+import { projectExternalId } from '#lib/monitors.ts';
 import { createMonitor, getSource, getSourceKey, listMonitors, listSources, logActivity, setSourceStatus, sourceMonitors, updateMonitor } from '../store.ts';
 import { ArcaneClient, containerHealth, containerName, type ArcaneContainer } from './arcane.ts';
 import { isHttpResource, PangolinClient, resourceUrl, SourceError, type PangolinResource, type PangolinSite } from './pangolin.ts';
@@ -118,7 +119,7 @@ class Discovery {
 		kind: MonitorKind,
 		externalId: string,
 		name: string,
-		opts: { facts?: Record<string, string>; dependsOn?: string[]; config?: MonitorConfig; tags?: string[]; alwaysOn?: boolean }
+		opts: { facts?: Record<string, string>; dependsOn?: string[]; config?: MonitorConfig; tags?: string[]; alwaysOn?: boolean; retries?: number; ignored?: boolean }
 	): string {
 		this.seen.add(externalId);
 		const m = this.existing.get(externalId);
@@ -143,7 +144,7 @@ class Discovery {
 			discovered: true,
 			config: opts.config ?? {},
 			intervalS: kind === 'pangolin-resource' && cfg.checkPublic ? cfg.intervalS : Math.max(15, cfg.syncSeconds),
-			retries: cfg.retries,
+			retries: opts.retries ?? cfg.retries,
 			timeoutS: 10,
 			reminderMin: null,
 			tags: [...new Set([...cfg.tags, ...(opts.tags ?? [])])],
@@ -151,17 +152,18 @@ class Discovery {
 			dependsOn: opts.dependsOn ?? [],
 			facts: opts.facts ?? {}
 		});
-		this.existing.set(externalId, created);
-		if (kind !== 'connection') this.added++;
+		if (opts.ignored) updateMonitor(created.id, { enabled: false, ignored: true });
+		this.existing.set(externalId, opts.ignored ? { ...created, enabled: false, ignored: true } : created);
+		if (kind !== 'connection' && !opts.ignored) this.added++;
 		return created.id;
 	}
 
-	/** Marks what wasn't seen as gone; for containers, only in environments that were listed. */
+	/** Marks what wasn't seen as gone; for containers and projects, only in environments that were listed. */
 	finish(): Omit<SyncResult, 'error'> {
 		let gone = 0;
 		for (const [ext, m] of this.existing) {
 			if (this.seen.has(ext) || m.goneAt) continue;
-			if (m.kind === 'arcane-container' && !this.listedScopes.has(ext.split(':')[1] ?? '')) continue;
+			if ((m.kind === 'arcane-container' || m.kind === 'arcane-project') && !this.listedScopes.has(ext.split(':')[1] ?? '')) continue;
 			updateMonitor(m.id, { goneAt: new Date().toISOString() });
 			gone++;
 		}
@@ -267,13 +269,38 @@ async function syncArcane(ctx: Discovery, client: ArcaneClient) {
 			}
 			ctx.items.set(envExt, { ok: true, message: `Online · ${containers.filter((c) => c.state === 'running').length}/${containers.length} running` });
 			ctx.listedScopes.add(String(env.id));
-			for (const c of containers) {
+			const skipProjects = cfg.exclude.filter((p) => /^\s*project:/i.test(p));
+			const watched = containers.filter((c) => {
+				const labels = c.labels ?? {};
+				const project = labels['com.docker.compose.project'];
+				return labels['vigil.ignore'] !== 'true' && !anyGlob(cfg.exclude, containerName(c)) && !(project && anyGlob(skipProjects, `project:${project}`));
+			});
+			// A compose project of two or more containers gets a monitor of its own: up, partial or down.
+			const sizes = new Map<string, number>();
+			for (const c of watched) {
+				const project = c.labels?.['com.docker.compose.project'];
+				if (project) sizes.set(project, (sizes.get(project) ?? 0) + 1);
+			}
+			const ignoredProjects = new Set<string>();
+			for (const [project, n] of sizes) {
+				if (n < 2) continue;
+				const ext = projectExternalId(String(env.id), project);
+				ctx.upsert('arcane-project', ext, project, {
+					dependsOn: [envMonitor],
+					// Its containers wait out their own retries; once one is down, the project is.
+					retries: 1,
+					facts: compact({ environment: env.name, containers: String(n) })
+				});
+				if (ctx.existing.get(ext)?.ignored) ignoredProjects.add(project);
+			}
+			for (const c of watched) {
 				const name = containerName(c);
 				const labels = c.labels ?? {};
-				if (labels['vigil.ignore'] === 'true' || anyGlob(cfg.exclude, name)) continue;
 				const ext = `ctr:${env.id}:${name}`;
 				const project = labels['com.docker.compose.project'];
 				ctx.upsert('arcane-container', ext, name, {
+					// Ignoring a project ignores the containers added to it later too.
+					ignored: !!project && ignoredProjects.has(project),
 					dependsOn: [envMonitor],
 					tags: (labels['vigil.tags'] ?? '').split(',').map((t) => t.trim()).filter(Boolean),
 					facts: compact({

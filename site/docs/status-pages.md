@@ -6,7 +6,7 @@ Make one under **Status pages → New status page**. Give it a title, an address
 
 What it shows, and nothing more:
 
-- each monitor's name, and whether it's up, down or in maintenance (a monitor that's only failing shows as up);
+- each monitor's name, and whether it's up, partly down (a compose project with some containers down), down or in maintenance (a monitor that's only failing shows as up);
 - daily uptime for 90 days;
 - the last response time, if you turn on *Show response times*;
 - maintenance planned within a week, by title;

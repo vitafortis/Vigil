@@ -22,12 +22,14 @@ Add your own under **Monitors → Add monitor**, and **Try it** before saving. H
 - A failed check makes it **failing**. It's **down** after *Down after* failed checks in a row (3 by default). While failing, it's rechecked every 20 seconds, so a dead service is confirmed down in about a minute.
 - If something it depends on is already failing, it's down at once, and reported under that.
 - One good check makes it **up** again.
+- A compose project is **partial** while some of its containers are down and some up. See [Compose projects](connections.html#compose-projects).
 
 ## What gets sent
 
 - **Down**: when a monitor is confirmed down. Vigil waits a few seconds first (Settings: *Wait before sending*, 20 by default) so a host and everything on it go out as one message. Something that's down *because* something else is down is listed under that as affected, and sends nothing of its own.
+- **Partly down**: when a compose project turns partial, or a down one comes partly back. The containers that went down are named in it and send nothing of their own.
 - **Reminder**: while it stays down, every 4 hours by default. Change it in Settings or per monitor; 0 turns reminders off.
-- **Back up**: when something you were told was down recovers, with how long it was down. Channels can turn recoveries off.
+- **Back up**: when something you were told was down (or partly down) recovers, with how long it was down. Channels can turn recoveries off.
 - **Certificate expiring**: once at each threshold.
 
 Something that fails and recovers within the wait sends nothing. You'll still see it in the monitor's history.

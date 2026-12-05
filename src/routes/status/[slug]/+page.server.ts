@@ -21,7 +21,8 @@ export const load: PageServerLoad = ({ params, setHeaders }) => {
 	const days = dailySince([...monitors.keys()], since);
 	const windows = maintenanceView().filter((w) => w.enabled && (w.active || (w.nextStart && Date.parse(w.nextStart) - Date.now() < 7 * DAY)));
 	// What visitors see: pending isn't down yet, paused and unknown say nothing.
-	const shown = (s: MonitorStatus): 'up' | 'down' | 'maintenance' | 'unknown' => (s === 'pending' ? 'up' : s === 'down' ? 'down' : s === 'maintenance' ? 'maintenance' : s === 'up' ? 'up' : 'unknown');
+	const shown = (s: MonitorStatus): 'up' | 'down' | 'partial' | 'maintenance' | 'unknown' =>
+		s === 'pending' ? 'up' : s === 'down' || s === 'partial' || s === 'maintenance' || s === 'up' ? s : 'unknown';
 	const groups = p.groups.map((g) => ({
 		name: g.name,
 		monitors: g.monitorIds
@@ -46,12 +47,12 @@ export const load: PageServerLoad = ({ params, setHeaders }) => {
 		page: { title: p.title, description: p.description },
 		groups,
 		since,
-		overall: (all.some((m) => m.status === 'down') ? (all.every((m) => m.status === 'down') ? 'major' : 'partial') : all.some((m) => m.status === 'maintenance') ? 'maintenance' : 'ok') as 'ok' | 'partial' | 'major' | 'maintenance',
+		overall: (all.some((m) => m.status === 'down' || m.status === 'partial') ? (all.every((m) => m.status === 'down') ? 'major' : 'partial') : all.some((m) => m.status === 'maintenance') ? 'maintenance' : 'ok') as 'ok' | 'partial' | 'major' | 'maintenance',
 		maintenance: windows
 			.filter((w) => [...monitors.values()].some((m) => covers(w, m)))
 			.map((w) => ({ title: w.title, active: w.active, nextStart: w.nextStart, end: w.end })),
 		incidents: recentEvents(20, { monitorIds: [...monitors.keys()], since: new Date(Date.now() - 14 * DAY).toISOString() })
-			.filter((e) => e.to === 'down' || (e.to === 'up' && e.from === 'down'))
+			.filter((e) => e.to === 'down' || e.to === 'partial' || (e.to === 'up' && (e.from === 'down' || e.from === 'partial')))
 			.map((e) => ({ id: e.id, name: monitors.get(e.monitorId)?.name ?? '', to: e.to, at: e.at, durationS: e.durationS })),
 		updatedAt: new Date().toISOString()
 	};

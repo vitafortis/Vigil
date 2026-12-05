@@ -87,7 +87,7 @@
 	});
 	const certDays = $derived(m.cert ? Math.floor((Date.parse(m.cert.expiresAt) - Date.now()) / 86400_000) : null);
 	const href = $derived(m.config.url ?? (m.facts.address?.startsWith('http') ? m.facts.address : null));
-	const eventTone = (s: string) => (s === 'down' ? 'text-danger' : s === 'up' ? 'text-success' : s === 'maintenance' ? 'text-info' : 'text-muted-foreground');
+	const eventTone = (s: string) => (s === 'down' ? 'text-danger' : s === 'partial' ? 'text-warning' : s === 'up' ? 'text-success' : s === 'maintenance' ? 'text-info' : 'text-muted-foreground');
 </script>
 
 <svelte:head><title>{m.name} · Vigil</title></svelte:head>
@@ -138,7 +138,7 @@
 			{#if data.cause}
 				<p class="mt-3 text-[0.8125rem]">Down because <a class="font-medium text-primary hover:underline" href="/m/{data.cause.id}">{data.cause.name}</a> is {STATUS_LABEL[data.cause.status].toLowerCase()}. It's reported there, not on its own.</p>
 			{/if}
-			{#if m.lastMessage}<p class="mt-2 font-mono text-xs break-words {m.status === 'down' || m.status === 'pending' ? 'text-danger' : 'text-muted-foreground'}">{m.lastMessage}</p>{/if}
+			{#if m.lastMessage}<p class="mt-2 font-mono text-xs break-words {m.status === 'down' || m.status === 'pending' ? 'text-danger' : m.status === 'partial' ? 'text-warning' : 'text-muted-foreground'}">{m.lastMessage}</p>{/if}
 			{#if m.goneAt}<p class="mt-2 text-xs text-warning">{data.source?.name ?? 'Its connection'} no longer lists it (since {dateTime(m.goneAt)}). Delete it if it's gone for good.</p>{/if}
 			{#if data.windows.length}<p class="mt-2 flex items-center gap-1.5 text-xs text-info"><CalendarClock class="size-3.5" />In maintenance: {data.windows.map((w) => w.title).join(', ')}</p>{/if}
 			<Beats beats={data.beats} slots={90} class="mt-4" />
@@ -183,7 +183,7 @@
 						<div class="px-5 py-2.5">
 							<p class="text-[0.8125rem]">
 								<span class="font-medium {eventTone(e.to)}">{STATUS_LABEL[e.to]}</span>
-								{#if e.to === 'up' && e.from === 'down' && e.durationS}<span class="text-muted-foreground"> after {span(e.durationS)} down</span>{/if}
+								{#if e.to === 'up' && (e.from === 'down' || e.from === 'partial') && e.durationS}<span class="text-muted-foreground"> after {span(e.durationS)} {e.from === 'partial' ? 'partly down' : 'down'}</span>{/if}
 								<span class="text-xs text-muted-foreground"> · {dateTime(e.at)}</span>
 							</p>
 							{#if e.message && e.to !== 'up'}<p class="mt-0.5 font-mono text-[0.6875rem] break-words text-muted-foreground">{e.message}</p>{/if}
@@ -195,6 +195,19 @@
 			</section>
 
 			<div class="space-y-5">
+				{#if m.kind === 'arcane-project'}
+					<section class="card p-5">
+						<h2 class="text-[0.9375rem] font-semibold tracking-tight">Containers</h2>
+						<p class="mt-0.5 text-xs text-muted-foreground">Up while none of these is down, down when all are, partial in between. Ignoring the project ignores them, and the ones added to it later.</p>
+						<div class="mt-3 space-y-1">
+							{#each data.containers as c (c.id)}
+								<a href="/m/{c.id}" class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-[0.8125rem] hover:bg-surface"><StatusDot status={c.status} /><KindIcon kind={c.kind} class="size-3.5" /><span class="min-w-0 flex-1 truncate">{c.name}</span>{#if c.ignored}<span class="text-xs text-muted-foreground">ignored</span>{/if}</a>
+							{:else}
+								<p class="text-xs text-muted-foreground">None.</p>
+							{/each}
+						</div>
+					</section>
+				{/if}
 				<section class="card p-5">
 					<h2 class="text-[0.9375rem] font-semibold tracking-tight">Depends on</h2>
 					<p class="mt-0.5 text-xs text-muted-foreground">{m.discovered ? 'Worked out at each sync from the connection.' : 'Set in Edit.'} When one of these is down, this is reported under it.</p>

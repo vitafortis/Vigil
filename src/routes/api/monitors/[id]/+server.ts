@@ -2,7 +2,8 @@ import { json } from '@sveltejs/kit';
 import { checkSoon, forget } from '#lib/server/engine.ts';
 import { BadRequest, body, handler, NotFound, requireEditor } from '#lib/server/http.ts';
 import { parseMonitor } from '#lib/server/input.ts';
-import { deleteMonitor, getMonitor, getSettings, logActivity, saveMonitorState, updateMonitor } from '#lib/server/store.ts';
+import { deleteMonitor, getMonitor, getSettings, logActivity, updateMonitor } from '#lib/server/store.ts';
+import { setWatching } from '#lib/server/watch.ts';
 import type { RequestHandler } from './$types';
 
 /**
@@ -19,10 +20,7 @@ export const PATCH: RequestHandler = handler(async ({ params, request, locals })
 	if (keys.length === 1 && (keys[0] === 'enabled' || keys[0] === 'ignored')) {
 		const on = b[keys[0]] === true;
 		const enabled = keys[0] === 'enabled' ? on : !on;
-		updateMonitor(m.id, { enabled, ignored: keys[0] === 'ignored' ? on : false });
-		saveMonitorState(m.id, { status: enabled ? 'unknown' : 'paused', statusSince: new Date().toISOString(), causeId: null, lastCheckAt: m.lastCheckAt, lastLatencyMs: m.lastLatencyMs, lastMessage: m.lastMessage, failures: 0 });
-		if (enabled) checkSoon(m.id);
-		else forget(m.id);
+		setWatching(m, enabled, keys[0] === 'ignored' ? on : false);
 		logActivity(enabled ? 'monitor.resume' : keys[0] === 'ignored' ? 'monitor.ignore' : 'monitor.pause', { actor: locals.user?.email, target: m.name });
 		return json({ monitor: getMonitor(m.id) });
 	}

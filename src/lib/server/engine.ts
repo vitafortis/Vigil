@@ -5,6 +5,7 @@
  */
 import type { Monitor, MonitorStatus } from '#lib/types.ts';
 import { covers, isActive } from '#lib/maintenance.ts';
+import { projectOf } from '#lib/monitors.ts';
 import { runCheck, type CheckResult } from './checks/index.ts';
 import { config } from './config.ts';
 import { enqueue, flush, queuedDown, sweep } from './notify/index.ts';
@@ -114,10 +115,18 @@ export function record(m: Monitor, r: CheckResult, inMaintenance: boolean) {
 		const durationS = m.statusSince ? Math.round((now - Date.parse(m.statusSince)) / 1000) : null;
 		addEvent({ monitorId: m.id, at: iso, from: n.from, to: n.status, message: r.message, causeId: n.causeId, durationS });
 		if (n.notify === 'up') enqueue({ kind: 'up', monitorId: m.id, message: r.message, durationS });
+		if (n.notify === 'partial') enqueue({ kind: 'partial', monitorId: m.id, message: r.message, durationS: null });
 	}
-	// Down on its own account and nobody told yet (also when what it depended on came back but it didn't).
-	if (n.status === 'down' && !m.notifiedAt && !queuedDown(m.id) && (n.notify === 'down' || !n.causeId)) {
+	// Down on its own account and nobody told yet (also when what it depended on came back but it
+	// didn't), or the rest of a project that was partly down going down too.
+	if (n.status === 'down' && !queuedDown(m.id) && ((n.notify === 'down' && n.from === 'partial') || (!m.notifiedAt && (n.notify === 'down' || !n.causeId)))) {
 		enqueue({ kind: 'down', monitorId: m.id, message: r.message, durationS: null });
+	}
+	// A container's project rolls up its status: work it out again now, not at its next check.
+	const project = n.status !== m.status && m.sourceId ? projectOf(m) : null;
+	if (project) {
+		const p = sourceMonitors(m.sourceId!).find((x) => x.externalId === project);
+		if (p) nextAt.set(p.id, 0);
 	}
 
 	const fast = n.status === 'pending' || (n.status === 'down' && n.failures < 2);

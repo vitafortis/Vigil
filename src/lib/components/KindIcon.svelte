@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Box, Cable, Globe, Network, Plug, Radar, Server, Waypoints, Workflow } from '@lucide/svelte';
+	import { Box, Boxes, Cable, Globe, Network, Plug, Radar, Server, Waypoints, Workflow } from '@lucide/svelte';
 	import type { MonitorKind } from '#lib/types.ts';
 	import { KIND_LABEL } from '#lib/monitors.ts';
 
@@ -13,7 +13,8 @@
 		'pangolin-resource': Workflow,
 		'pangolin-site': Network,
 		'arcane-environment': Server,
-		'arcane-container': Box
+		'arcane-container': Box,
+		'arcane-project': Boxes
 	} as const;
 	const Icon = $derived(icons[kind]);
 </script>
