@@ -18,5 +18,5 @@
   <Config Name="Time zone" Target="TZ" Default="America/New_York" Mode="" Description="The time zone maintenance windows are written in." Type="Variable" Display="always" Required="false" Mask="false">America/New_York</Config>
   <Config Name="Admin email" Target="VIGIL_ADMIN_EMAIL" Default="" Mode="" Description="Optional: create the admin on first start instead of in the setup screen." Type="Variable" Display="advanced" Required="false" Mask="false"></Config>
   <Config Name="Admin password" Target="VIGIL_ADMIN_PASSWORD" Default="" Mode="" Description="Optional, with Admin email. At least 8 characters." Type="Variable" Display="advanced" Required="false" Mask="true"></Config>
-  <Config Name="Secret key" Target="VIGIL_SECRET_KEY" Default="" Mode="" Description="Optional: your own master key for stored secrets. Blank: a random key in the data folder." Type="Variable" Display="advanced" Required="false" Mask="true"></Config>
+  <Config Name="Secret key" Target="VIGIL_SECRET_KEY" Default="" Mode="" Description="Optional: your own master key for stored secrets (openssl rand -hex 32). Blank: a random key in the data folder. Changing it later makes stored secrets unreadable." Type="Variable" Display="advanced" Required="false" Mask="true"></Config>
 </Container>

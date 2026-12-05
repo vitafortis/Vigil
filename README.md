@@ -69,7 +69,7 @@ In Arcane: **Settings → API Keys → Create**. In Vigil: Arcane's address and 
 | Variable | |
 | --- | --- |
 | `VIGIL_DATA_DIR` | Database and key file. `/data` in the image. |
-| `VIGIL_SECRET_KEY` | Master key for stored secrets. Unset: a random key in `$VIGIL_DATA_DIR/secret.key`. |
+| `VIGIL_SECRET_KEY` | Master key for stored secrets, e.g. from `openssl rand -hex 32`. Unset: a random key in `$VIGIL_DATA_DIR/secret.key`. Changing it makes stored secrets unreadable. |
 | `VIGIL_ADMIN_EMAIL`, `VIGIL_ADMIN_PASSWORD` | Create the admin on start instead of in the setup screen. |
 | `VIGIL_AUTH=disabled` | No sign-in at all. Only on a fully trusted network. |
 | `VIGIL_CHECKS=off` | Don't run checks, syncs or notifications. |
