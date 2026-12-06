@@ -160,6 +160,18 @@ export type MonitorEvent = {
 
 export type SourceKind = 'pangolin' | 'arcane';
 
+/**
+ * Arcane: a group of containers that rolls up like a compose project, for containers that come and
+ * go under changing names (one per task or session). `match`: container-name globs, `image:` globs
+ * against the image, `label:key=value`.
+ */
+export type GroupRule = {
+	name: string;
+	match: string[];
+	/** Delete a member's monitor once its container is gone, instead of keeping it under "no longer listed". */
+	forgetGone: boolean;
+};
+
 export type SourceConfig = {
 	/** Pangolin: the Integration API base (https://api.pangolin.net/v1 for Pangolin Cloud). Arcane: its address. */
 	url: string;
@@ -175,6 +187,8 @@ export type SourceConfig = {
 	exclude: string[];
 	/** Tags every monitor from here gets. */
 	tags: string[];
+	/** Arcane: containers to roll up into one group, like a compose project. Matched in order; the first wins. */
+	groups?: GroupRule[];
 	/** Defaults for the monitors it creates. */
 	intervalS: number;
 	retries: number;

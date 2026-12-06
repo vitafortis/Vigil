@@ -43,6 +43,7 @@ What it finds:
 - **Environments** (the Docker hosts Arcane manages, including its own): down when Arcane says one is offline.
 - **Containers** on each: down when one is stopped, restarting or paused, or (unless you turn it off for that container) when its Docker healthcheck says unhealthy. Containers are matched by name, so a container that's recreated, for example by `docker compose up` or an image update, keeps its history.
 - **Compose projects** of two or more containers (by the `com.docker.compose.project` label Compose sets). See below.
+- **Groups** you define, for containers that aren't in one compose project. See [Grouping containers](#grouping-containers).
 
 ### Compose projects
 
@@ -64,12 +65,33 @@ To leave projects out:
 - Add `project:name` to **Skip these names** to keep a project from being discovered at all. Wildcards work: `project:test-*`. Other patterns only match container names.
 - `vigil.ignore=true` on a service still leaves out just that container.
 
+Watching a project watches containers added to it later too, even when **Watch new things right away** is off.
+
+### Grouping containers
+
+Some containers come and go under a new name each time, like one per job, task or agent session. Without a group, each one turns up as new, then lingers as *no longer listed*. A **group** folds them into one row that works like a compose project: up, partial or down, one alert, and a new member is watched when its group is.
+
+Add groups in the Arcane connection's settings, under **Group containers**. Each has a name and one or more patterns:
+
+| Pattern | Matches |
+|---|---|
+| `orbital-*` | container names, with `*` and `?` wildcards |
+| `image:ghcr.io/me/worker*` | the image, with or without its tag |
+| `label:role=worker` | a label with that value (wildcards work); `label:role` for any value |
+
+The first group that matches wins, and a group takes precedence over a container's compose project. A group exists from its first member and stays when it's empty, so the next one joins it. Tick **Forget a container once it's gone** for containers that never come back: their monitor and its history are deleted when they disappear, instead of being kept under *no longer listed*.
+
+A container can also name its group with a `vigil.group=name` label, which takes precedence over every pattern.
+
+For example, Orbital starts a container for each Claude Code session. A group called *Orbital sessions* matching `image:ghcr.io/vitafortis/orbital-session*`, with **Forget** ticked, shows every session in one row and drops each one when it ends.
+
 Labels on a container:
 
 | Label | Effect |
 |---|---|
 | `vigil.ignore=true` | Not watched, not listed. Not counted in its compose project. |
 | `vigil.tags=media,critical` | Tags for filters, notification rules and maintenance windows. |
+| `vigil.group=batch` | Puts it in the group called *batch*, like a [grouping rule](#grouping-containers). |
 
 ## How things are linked
 
@@ -89,5 +111,5 @@ Your own monitors can depend on anything. Pick it in the monitor's **Depends on*
 
 - **Watch new things right away** (on by default): what appears in Pangolin or Arcane is watched at the next sync. If you turn it off, new things wait on the Monitors page until someone clicks **Watch** or **Ignore**.
 - **Ignore** a discovered monitor to stop watching it. It stays ignored at later syncs. Find ignored monitors with the *Ignored* status filter.
-- When something disappears from Pangolin or Arcane, its monitor is listed as **no longer listed** (with its history), for you to delete.
+- When something disappears from Pangolin or Arcane, its monitor is listed as **no longer listed** (with its history), for you to delete, one at a time or with **Delete all**. Members of a [group](#grouping-containers) with **Forget** ticked are deleted as soon as they disappear.
 - **Skip these names** (`*-backup`, `watchtower`) keeps things from being discovered at all.

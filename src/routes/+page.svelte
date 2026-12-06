@@ -90,7 +90,22 @@
 	const isOpen = (p: MonitorSummary) => expanded[p.id] ?? (p.status !== 'up' || !!(q.trim() || status || tag));
 
 	let selected = $state<string[]>([]);
-	const toggle = (id: string) => (selected = selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id]);
+	/** Rows in the order they're on screen, for select all and shift-click ranges. */
+	const visibleIds = $derived(rows.top.flatMap((m) => [m.id, ...(isOpen(m) ? (rows.children.get(m.id) ?? []).map((c) => c.id) : [])]));
+	const goneIds = $derived(gone.map((m) => m.id));
+	let anchor: string | null = null;
+	/** A click toggles one; shift-click sets everything from the last one clicked to this one. */
+	function pick(e: MouseEvent, id: string, order: string[]) {
+		const on = !selected.includes(id);
+		const from = anchor ? order.indexOf(anchor) : -1;
+		const ids = e.shiftKey && from >= 0 ? order.slice(Math.min(from, order.indexOf(id)), Math.max(from, order.indexOf(id)) + 1) : [id];
+		selected = on ? [...new Set([...selected, ...ids])] : selected.filter((x) => !ids.includes(x));
+		anchor = id;
+	}
+	function pickAll(ids: string[]) {
+		const all = ids.every((id) => selected.includes(id));
+		selected = all ? selected.filter((x) => !ids.includes(x)) : [...new Set([...selected, ...ids])];
+	}
 
 	async function bulk(action: string, ids: string[], extra: Record<string, string> = {}) {
 		if (action === 'delete') {
@@ -122,7 +137,7 @@
 	{@const affected = !m.causeId && m.status === 'down' ? affectedBy(m.id).length : 0}
 	<div class="group flex items-center gap-3 py-2.5 pr-3 sm:pr-4 {nested ? 'pl-9 sm:pl-14' : 'pl-3 sm:pl-4'} {m.causeId || nested ? 'bg-surface/50' : ''}">
 		{#if editor}
-			<input type="checkbox" class="accent-[var(--color-primary)] {selected.length ? '' : 'mouse:opacity-0 mouse:group-hover:opacity-100'}" checked={selected.includes(m.id)} onchange={() => toggle(m.id)} aria-label="Select {m.name}" />
+			<input type="checkbox" class="accent-[var(--color-primary)] {selected.length ? '' : 'mouse:opacity-0 mouse:group-hover:opacity-100'}" checked={selected.includes(m.id)} onclick={(e) => pick(e, m.id, visibleIds)} aria-label="Select {m.name}" />
 		{/if}
 		{#if kids}
 			<button class="-mx-1 rounded p-0.5 text-muted-foreground hover:text-foreground" aria-expanded={isOpen(m)} aria-label="{isOpen(m) ? 'Hide' : 'Show'} {m.name}'s containers" onclick={() => (expanded[m.id] = !isOpen(m))}>
@@ -193,6 +208,7 @@
 						<p class="text-xs text-muted-foreground">Found by discovery, not watched yet. Watch them, or ignore the ones you don't care about.</p>
 					</div>
 					{#if editor}
+						<button class="btn btn-ghost btn-sm" onclick={() => bulk('ignore', waiting.map((m) => m.id))}><EyeOff />Ignore all</button>
 						<button class="btn btn-primary btn-sm" onclick={() => bulk('monitor', waiting.map((m) => m.id))}><Check />Watch all</button>
 					{/if}
 				</div>
@@ -265,6 +281,13 @@
 			</div>
 		{:else}
 			<div class="card divide-y divide-border">
+				{#if editor && visibleIds.length}
+					{@const all = visibleIds.every((id) => selected.includes(id))}
+					<label class="flex items-center gap-3 py-2 pr-3 pl-3 text-xs text-muted-foreground sm:pr-4 sm:pl-4">
+						<input type="checkbox" class="accent-[var(--color-primary)]" checked={all} indeterminate={!all && visibleIds.some((id) => selected.includes(id))} onchange={() => pickAll(visibleIds)} />
+						<span>{all ? 'Clear' : 'Select'} all {visibleIds.length} shown<span class="max-sm:hidden">{' · '}shift-click to select a range</span></span>
+					</label>
+				{/if}
 				{#each rows.top as m (m.id)}
 					{@const kids = rows.children.get(m.id) ?? []}
 					{@render row(m, kids.length)}
@@ -280,8 +303,16 @@
 			<details class="card">
 				<summary class="cursor-pointer px-4 py-3 text-[0.8125rem] font-medium">{gone.length} no longer listed by their connection</summary>
 				<div class="divide-y divide-border border-t border-border">
+					{#if editor}
+						{@const all = goneIds.every((id) => selected.includes(id))}
+						<div class="flex items-center gap-3 px-4 py-2 text-xs text-muted-foreground">
+							<label class="flex flex-1 items-center gap-3"><input type="checkbox" class="accent-[var(--color-primary)]" checked={all} indeterminate={!all && goneIds.some((id) => selected.includes(id))} onchange={() => pickAll(goneIds)} />{all ? 'Clear' : 'Select'} all {gone.length}</label>
+							<button class="btn btn-danger-outline btn-sm" onclick={() => bulk('delete', goneIds)}><Trash2 />Delete all</button>
+						</div>
+					{/if}
 					{#each gone as m (m.id)}
 						<div class="flex items-center gap-3 px-4 py-2">
+							{#if editor}<input type="checkbox" class="accent-[var(--color-primary)]" checked={selected.includes(m.id)} onclick={(e) => pick(e, m.id, goneIds)} aria-label="Select {m.name}" />{/if}
 							<KindIcon kind={m.kind} />
 							<a href="/m/{m.id}" class="min-w-0 flex-1 truncate text-[0.8125rem]">{m.name} <span class="text-xs text-muted-foreground">· {sourceName(m.sourceId)} · gone {since(m.goneAt)} ago</span></a>
 							{#if editor}<button class="btn btn-ghost btn-sm" onclick={() => bulk('delete', [m.id])}><Trash2 />Delete</button>{/if}

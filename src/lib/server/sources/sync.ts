@@ -2,14 +2,14 @@
  * Discovery: asks each connection what exists, keeps one monitor per thing (created, renamed,
  * marked gone), links each to what it depends on, and keeps the latest state each reported in
  * memory for the checks to read. Arcane containers depend on their environment, environments on
- * the connection; compose projects (two or more containers) roll up their containers; Pangolin resources on their sites and on the Arcane containers their targets
+ * the connection; compose projects (two or more containers) and grouping rules' groups roll up their containers; Pangolin resources on their sites and on the Arcane containers their targets
  * point at, so an outage is reported once, at its root.
  */
 import { isIP } from 'node:net';
-import type { Monitor, MonitorConfig, MonitorKind, Source } from '#lib/types.ts';
-import { anyGlob } from '#lib/glob.ts';
-import { projectExternalId } from '#lib/monitors.ts';
-import { createMonitor, getSource, getSourceKey, listMonitors, listSources, logActivity, setSourceStatus, sourceMonitors, updateMonitor } from '../store.ts';
+import type { GroupRule, Monitor, MonitorConfig, MonitorKind, Source } from '#lib/types.ts';
+import { anyGlob, globMatch } from '#lib/glob.ts';
+import { projectExternalId, projectOf } from '#lib/monitors.ts';
+import { createMonitor, deleteMonitor, getSource, getSourceKey, listMonitors, listSources, logActivity, setSourceStatus, sourceMonitors, updateMonitor } from '../store.ts';
 import { ArcaneClient, containerHealth, containerName, type ArcaneContainer } from './arcane.ts';
 import { isHttpResource, PangolinClient, resourceUrl, SourceError, type PangolinResource, type PangolinSite } from './pangolin.ts';
 
@@ -101,6 +101,8 @@ class Discovery {
 	/** Containers the sync could list, per environment; only those can be marked gone. */
 	listedScopes = new Set<string>();
 	connectionId: string | null = null;
+	/** Groups (project external ids) whose members are deleted once gone. */
+	forget = new Set<string>();
 
 	source: Source;
 	constructor(source: Source) {
@@ -119,7 +121,7 @@ class Discovery {
 		kind: MonitorKind,
 		externalId: string,
 		name: string,
-		opts: { facts?: Record<string, string>; dependsOn?: string[]; config?: MonitorConfig; tags?: string[]; alwaysOn?: boolean; retries?: number; ignored?: boolean }
+		opts: { facts?: Record<string, string>; dependsOn?: string[]; config?: MonitorConfig; tags?: string[]; alwaysOn?: boolean; retries?: number; ignored?: boolean; watched?: boolean }
 	): string {
 		this.seen.add(externalId);
 		const m = this.existing.get(externalId);
@@ -135,7 +137,7 @@ class Discovery {
 			});
 			return m.id;
 		}
-		const auto = opts.alwaysOn || cfg.autoMonitor;
+		const auto = opts.alwaysOn || opts.watched || cfg.autoMonitor;
 		const created = createMonitor({
 			name,
 			kind,
@@ -158,13 +160,20 @@ class Discovery {
 		return created.id;
 	}
 
-	/** Marks what wasn't seen as gone; for containers and projects, only in environments that were listed. */
+	/** Keeps an existing monitor from being marked gone without refreshing it. */
+	keep(externalId: string) {
+		if (this.existing.has(externalId)) this.seen.add(externalId);
+	}
+
+	/** Marks what wasn't seen as gone (or deletes it, for groups that forget); for containers and projects, only in environments that were listed. */
 	finish(): Omit<SyncResult, 'error'> {
 		let gone = 0;
 		for (const [ext, m] of this.existing) {
 			if (this.seen.has(ext) || m.goneAt) continue;
 			if ((m.kind === 'arcane-container' || m.kind === 'arcane-project') && !this.listedScopes.has(ext.split(':')[1] ?? '')) continue;
-			updateMonitor(m.id, { goneAt: new Date().toISOString() });
+			const group = projectOf(m);
+			if (group && this.forget.has(group)) deleteMonitor(m.id);
+			else updateMonitor(m.id, { goneAt: new Date().toISOString() });
 			gone++;
 		}
 		return { found: this.seen.size - 1, added: this.added, gone };
@@ -275,38 +284,56 @@ async function syncArcane(ctx: Discovery, client: ArcaneClient) {
 				const project = labels['com.docker.compose.project'];
 				return labels['vigil.ignore'] !== 'true' && !anyGlob(cfg.exclude, containerName(c)) && !(project && anyGlob(skipProjects, `project:${project}`));
 			});
+			// Each container's group: the first grouping rule it matches, else its compose project.
+			const rules = cfg.groups ?? [];
+			const groupOfC = new Map(watched.map((c) => [c, groupOf(rules, c)]));
 			// A compose project of two or more containers gets a monitor of its own: up, partial or down.
+			// A rule's group gets one from its first member, and keeps it while it's empty.
 			const sizes = new Map<string, number>();
-			for (const c of watched) {
-				const project = c.labels?.['com.docker.compose.project'];
-				if (project) sizes.set(project, (sizes.get(project) ?? 0) + 1);
+			const ruled = new Map<string, GroupRule>();
+			for (const g of groupOfC.values()) {
+				if (!g) continue;
+				sizes.set(g.name, (sizes.get(g.name) ?? 0) + 1);
+				if (g.rule) ruled.set(g.name, g.rule);
 			}
 			const ignoredProjects = new Set<string>();
+			const watchedProjects = new Set<string>();
+			for (const rule of rules) {
+				const ext = projectExternalId(String(env.id), rule.name);
+				if (rule.forgetGone) ctx.forget.add(ext);
+				if (!sizes.has(rule.name)) ctx.keep(ext);
+			}
 			for (const [project, n] of sizes) {
-				if (n < 2) continue;
+				const rule = ruled.get(project);
+				if (n < 2 && !rule) continue;
 				const ext = projectExternalId(String(env.id), project);
 				ctx.upsert('arcane-project', ext, project, {
 					dependsOn: [envMonitor],
 					// Its containers wait out their own retries; once one is down, the project is.
 					retries: 1,
-					facts: compact({ environment: env.name, containers: String(n) })
+					facts: compact({ environment: env.name, containers: String(n), 'grouped by': rule ? (rule.match.length ? `rule: ${rule.match.join(', ')}` : 'label vigil.group') : undefined })
 				});
-				if (ctx.existing.get(ext)?.ignored) ignoredProjects.add(project);
+				const pm = ctx.existing.get(ext);
+				if (pm?.ignored) ignoredProjects.add(project);
+				else if (pm?.enabled) watchedProjects.add(project);
 			}
 			for (const c of watched) {
 				const name = containerName(c);
 				const labels = c.labels ?? {};
 				const ext = `ctr:${env.id}:${name}`;
-				const project = labels['com.docker.compose.project'];
+				const compose = labels['com.docker.compose.project'];
+				const project = groupOfC.get(c)?.name;
 				ctx.upsert('arcane-container', ext, name, {
-					// Ignoring a project ignores the containers added to it later too.
+					// Ignoring a project ignores the containers added to it later too; watching one watches them.
 					ignored: !!project && ignoredProjects.has(project),
+					watched: !!project && watchedProjects.has(project),
 					dependsOn: [envMonitor],
 					tags: (labels['vigil.tags'] ?? '').split(',').map((t) => t.trim()).filter(Boolean),
 					facts: compact({
 						environment: env.name,
 						image: c.image,
 						project,
+						'compose project': compose !== project ? compose : undefined,
 						service: labels['com.docker.compose.service'],
 						ports: (c.ports ?? []).filter((p) => p.publicPort).map((p) => `${p.publicPort}→${p.privatePort}/${p.type}`).join(', '),
 						addresses: containerAddresses(c, name).join(' ')
@@ -317,6 +344,36 @@ async function syncArcane(ctx: Discovery, client: ArcaneClient) {
 			}
 		})
 	);
+}
+
+/**
+ * A container's group: a `vigil.group` label, else the first rule it matches, else its compose
+ * project. Rule patterns: a name glob, `image:<glob>` (with or without the tag), `label:key=value`
+ * (`label:key` for any value).
+ */
+export function groupOf(rules: GroupRule[], c: Pick<ArcaneContainer, 'names' | 'image' | 'labels'> & { id?: string }): { name: string; rule: GroupRule | null } | null {
+	const labels = c.labels ?? {};
+	const label = labels['vigil.group']?.trim();
+	if (label) return { name: label, rule: rules.find((r) => r.name === label) ?? { name: label, match: [], forgetGone: false } };
+	const name = containerName(c as ArcaneContainer);
+	const image = c.image ?? '';
+	const matches = (p: string) => {
+		const t = p.trim();
+		if (/^image:/i.test(t)) {
+			const g = t.slice(6).trim();
+			return globMatch(g, image) || globMatch(g, image.replace(/[:@][^/]*$/, ''));
+		}
+		if (/^label:/i.test(t)) {
+			const [k, ...v] = t.slice(6).split('=');
+			const key = k.trim();
+			return key in labels && (!v.length || globMatch(v.join('='), labels[key]));
+		}
+		return globMatch(t, name);
+	};
+	const rule = rules.find((r) => r.match.some(matches));
+	if (rule) return { name: rule.name, rule };
+	const project = labels['com.docker.compose.project'];
+	return project ? { name: project, rule: null } : null;
 }
 
 /** Names and addresses a Pangolin target could use for this container: its name, aliases, IPs and published ports. */

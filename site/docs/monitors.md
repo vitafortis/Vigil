@@ -16,6 +16,8 @@
 
 Add your own under **Monitors → Add monitor**, and **Try it** before saving. HTTP monitors also read the TLS certificate and warn before it expires (14 days by default, then at 7, 3 and 1).
 
+To change several at once, tick them on the Monitors page: **Select all** above the list picks everything the filters show, and shift-click picks a range. Then pause, resume, tag, ignore or delete them together. New things from your connections have **Watch all** and **Ignore all**, and the ones no longer listed have **Delete all**.
+
 ## When is it down?
 
 - Each monitor is checked every *interval* (60 seconds by default). Discovered monitors are checked whenever their connection syncs.

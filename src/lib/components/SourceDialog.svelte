@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
-	import { CircleCheck, CircleX, LoaderCircle, PlugZap } from '@lucide/svelte';
+	import { CircleCheck, CircleX, LoaderCircle, PlugZap, Plus, Trash2 } from '@lucide/svelte';
 	import Dialog from './Dialog.svelte';
 	import Switch from './Switch.svelte';
 	import { api, errorMessage } from '#lib/client/api.ts';
@@ -26,6 +26,7 @@
 		acceptStatus: string;
 		ignoreTls: boolean;
 		environments: string[];
+		groups: { name: string; match: string; forgetGone: boolean }[];
 	};
 
 	const toForm = (s: Source | null, kind: SourceKind = 'pangolin'): Form => ({
@@ -43,7 +44,8 @@
 		checkPublic: s?.config.checkPublic ?? true,
 		acceptStatus: s?.config.acceptStatus ?? '200-399,401,403',
 		ignoreTls: s?.config.ignoreTls ?? false,
-		environments: s?.config.environments ?? []
+		environments: s?.config.environments ?? [],
+		groups: (s?.config.groups ?? []).map((g) => ({ name: g.name, match: g.match.join('\n'), forgetGone: g.forgetGone }))
 	});
 
 	let f = $state<Form>(toForm(null));
@@ -84,7 +86,8 @@
 			checkPublic: f.checkPublic,
 			acceptStatus: f.acceptStatus,
 			ignoreTls: f.ignoreTls,
-			environments: f.environments
+			environments: f.environments,
+			groups: f.groups
 		}
 	});
 
@@ -225,6 +228,26 @@
 				<input id="s-ret" class="input" inputmode="numeric" bind:value={f.retries} />
 			</div>
 		</div>
+
+		{#if f.kind === 'arcane'}
+			<div>
+				<p class="label">Group containers</p>
+				<p class="-mt-1 mb-2 text-xs text-muted-foreground">
+					For containers that come and go under changing names, like one per task or session. Matching containers fold under one row that's up, partial or down, like a compose project, and a new one is watched when its group is. Patterns: a name like <code class="font-mono">orbital-*</code>, <code class="font-mono">image:ghcr.io/me/worker*</code> or <code class="font-mono">label:role=worker</code>; the first group that matches wins. A <code class="font-mono">vigil.group=name</code> label does the same from the container.
+				</p>
+				<div class="space-y-2">
+					{#each f.groups as g, i (i)}
+						<div class="grid gap-2 rounded-lg border border-border p-3 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)_auto]">
+							<input class="input" placeholder="Orbital sessions" aria-label="Group name" bind:value={g.name} />
+							<textarea class="input min-h-9 py-2 font-mono text-xs" rows={Math.max(1, g.match.split('\n').length)} placeholder="image:ghcr.io/vitafortis/orbital-session*" aria-label="Patterns, one per line" bind:value={g.match}></textarea>
+							<button type="button" class="btn btn-ghost btn-icon self-start" aria-label="Remove group {g.name}" onclick={() => (f.groups = f.groups.filter((_, j) => j !== i))}><Trash2 /></button>
+							<label class="flex items-center gap-2 text-xs text-muted-foreground sm:col-span-3"><input type="checkbox" class="accent-[var(--color-primary)]" bind:checked={g.forgetGone} />Forget a container once it's gone, with its history, instead of keeping it under "no longer listed"</label>
+						</div>
+					{/each}
+					<button type="button" class="btn btn-secondary btn-sm" onclick={() => (f.groups = [...f.groups, { name: '', match: '', forgetGone: true }])}><Plus />Add a group</button>
+				</div>
+			</div>
+		{/if}
 
 		<div class="grid gap-4 sm:grid-cols-2">
 			<div>
