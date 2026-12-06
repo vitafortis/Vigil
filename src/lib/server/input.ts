@@ -1,5 +1,5 @@
 /** Turns request bodies into validated records. Throws BadRequest with what's wrong. */
-import { MANUAL_KINDS, type ChannelConfig, type ChannelKind, type ChannelSecrets, type HttpMethod, type Maintenance, type MaintenanceScope, type MonitorConfig, type MonitorKind, type Rule, type SourceConfig, type SourceKind, type StatusPageGroup } from '#lib/types.ts';
+import { MANUAL_KINDS, type ChannelConfig, type ChannelKind, type ChannelSecrets, type HttpMethod, type Maintenance, type MaintenanceScope, type MonitorConfig, type MonitorKind, type Rule, type GroupRule, type SourceConfig, type SourceKind, type StatusPageGroup } from '#lib/types.ts';
 import { PRIVATE_RANGES } from './auth-config.ts';
 import { BadRequest, bool, httpUrl, int, list, oneOf, str, stringMap } from './http.ts';
 import { isRange } from './net.ts';
@@ -88,6 +88,25 @@ export function parseMonitor(b: Record<string, unknown>, defaults: Settings, exi
 	};
 }
 
+/** Arcane grouping rules: a name and at least one pattern each; names are unique. */
+function groupRules(raw: unknown): GroupRule[] {
+	if (raw == null || raw === '') return [];
+	if (!Array.isArray(raw)) throw new BadRequest('"groups" is a list');
+	if (raw.length > 50) throw new BadRequest('At most 50 groups');
+	const out: GroupRule[] = [];
+	for (const r of raw.map(obj)) {
+		const name = str(r, 'name', { max: 100 });
+		const match = list(r, 'match').slice(0, 20);
+		if (!name && !match.length) continue;
+		if (!name) throw new BadRequest('Each group needs a name');
+		if (!match.length) throw new BadRequest(`Group "${name}" needs at least one pattern`);
+		if (match.some((p) => p.length > 200)) throw new BadRequest('Patterns are at most 200 characters');
+		if (out.some((g) => g.name.toLowerCase() === name.toLowerCase())) throw new BadRequest(`Two groups are called "${name}"`);
+		out.push({ name, match, forgetGone: bool(r, 'forgetGone', false) });
+	}
+	return out;
+}
+
 export function parseSource(b: Record<string, unknown>, kind?: SourceKind): { name: string; kind: SourceKind; config: SourceConfig; apiKey: string | undefined } {
 	const k = kind ?? oneOf(b, 'kind', ['pangolin', 'arcane'] as const, 'pangolin');
 	const c = obj(b.config);
@@ -108,6 +127,7 @@ export function parseSource(b: Record<string, unknown>, kind?: SourceKind): { na
 		config.ignoreTls = bool(c, 'ignoreTls', false);
 	} else {
 		config.environments = list(c, 'environments');
+		config.groups = groupRules(c.groups);
 	}
 	const apiKey = typeof b.apiKey === 'string' ? b.apiKey.trim() : undefined;
 	return { name: str(b, 'name', { max: 100 }) ?? (k === 'pangolin' ? 'Pangolin' : 'Arcane'), kind: k, config, apiKey };
