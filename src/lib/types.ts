@@ -105,7 +105,7 @@ export type Monitor = {
 	intervalS: number;
 	retries: number;
 	timeoutS: number;
-	/** Remind every N minutes while it stays down; 0: never. Null: the default. */
+	/** Remind every N minutes while it stays down; 0: never. Null: what its rules or the default say. */
 	reminderMin: number | null;
 	tags: string[];
 	enabled: boolean;
@@ -273,7 +273,7 @@ export type RuleMatch = {
 	names: string[];
 };
 
-/** Alerts about monitors that match go to these channels too (or only, with `exclusive`). */
+/** Alerts about monitors that match go to these channels too (or only, with `exclusive`), and remind on the rule's schedule. */
 export type Rule = {
 	id: string;
 	name: string;
@@ -282,6 +282,8 @@ export type Rule = {
 	exclusive: boolean;
 	enabled: boolean;
 	position: number;
+	/** Remind every N minutes while a matching monitor stays down; 0: never. Null: leave it to the default. */
+	reminderMin: number | null;
 };
 
 /* ---------- maintenance ---------- */

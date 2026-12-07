@@ -230,13 +230,16 @@ export function parseChannel(b: Record<string, unknown>, kind?: ChannelKind) {
 export function parseRule(b: Record<string, unknown>): Omit<Rule, 'id' | 'position'> {
 	const m = obj(b.match);
 	const channelIds = list(b, 'channelIds');
-	if (!channelIds.length) throw new BadRequest('Pick at least one channel');
+	const reminderMin = int(b, 'reminderMin', { min: 0, max: 10080 });
+	const exclusive = bool(b, 'exclusive', false);
+	if (!channelIds.length && (reminderMin == null || exclusive)) throw new BadRequest(exclusive ? 'Pick at least one channel' : 'Pick a channel or a reminder');
 	return {
 		name: str(b, 'name', { max: 100 }) ?? 'Rule',
 		match: { sourceIds: list(m, 'sourceIds'), kinds: list(m, 'kinds') as MonitorKind[], tags: list(m, 'tags'), names: list(m, 'names') },
 		channelIds,
-		exclusive: bool(b, 'exclusive', false),
-		enabled: bool(b, 'enabled', true)
+		exclusive,
+		enabled: bool(b, 'enabled', true),
+		reminderMin
 	};
 }
 

@@ -29,3 +29,15 @@ export function channelsFor(m: Pick<Monitor, 'name' | 'kind' | 'sourceId' | 'tag
 	}
 	return enabled.filter((c) => ids.has(c.id));
 }
+
+/**
+ * How often to remind while a monitor stays down, in minutes (0: never): its own setting,
+ * else the most frequent of its matching rules' (0 only when they all say never), else the default.
+ */
+export function reminderFor(m: Pick<Monitor, 'name' | 'kind' | 'sourceId' | 'tags' | 'reminderMin'>, rules: Rule[], fallback: number): number {
+	if (m.reminderMin != null) return m.reminderMin;
+	const set = rules.filter((r) => r.enabled && r.reminderMin != null && ruleMatches(r, m)).map((r) => r.reminderMin!);
+	if (!set.length) return fallback;
+	const on = set.filter((n) => n > 0);
+	return on.length ? Math.min(...on) : 0;
+}

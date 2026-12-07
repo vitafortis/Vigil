@@ -30,7 +30,7 @@ To change several at once, tick them on the Monitors page: **Select all** above 
 
 - **Down**: when a monitor is confirmed down. Vigil waits a few seconds first (Settings: *Wait before sending*, 20 by default) so a host and everything on it go out as one message. Something that's down *because* something else is down is listed under that as affected, and sends nothing of its own.
 - **Partly down**: when a compose project turns partial, or a down one comes partly back. The containers that went down are named in it and send nothing of their own.
-- **Reminder**: while it stays down, every 4 hours by default. Change it in Settings or per monitor; 0 turns reminders off.
+- **Reminder**: while it stays down, every 4 hours by default. Change it in Settings, with a [rule](notifications.html#reminders) (critical every 5 minutes) or per monitor; 0 turns reminders off.
 - **Back up**: when something you were told was down (or partly down) recovers, with how long it was down. Channels can turn recoveries off.
 - **Certificate expiring**: once at each threshold.
 

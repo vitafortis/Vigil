@@ -25,6 +25,7 @@
 	let ruleTags = $state('');
 	let names = $state('');
 	let channelIds = $state<string[]>([]);
+	let reminderMin = $state('');
 	let exclusive = $state(false);
 	let enabled = $state(true);
 	let saving = $state(false);
@@ -38,6 +39,7 @@
 				ruleTags = (rule?.match.tags ?? []).join(', ');
 				names = (rule?.match.names ?? []).join(', ');
 				channelIds = rule?.channelIds ?? [];
+				reminderMin = rule?.reminderMin == null ? '' : String(rule.reminderMin);
 				exclusive = rule?.exclusive ?? false;
 				enabled = rule?.enabled ?? true;
 			});
@@ -48,7 +50,7 @@
 	async function save(e: SubmitEvent) {
 		e.preventDefault();
 		saving = true;
-		const body = { name: name || 'Rule', match: { sourceIds, kinds, tags: ruleTags, names }, channelIds, exclusive, enabled };
+		const body = { name: name || 'Rule', match: { sourceIds, kinds, tags: ruleTags, names }, channelIds, reminderMin: reminderMin.trim() === '' ? null : reminderMin, exclusive, enabled };
 		try {
 			if (rule) await api.put(`/api/rules/${rule.id}`, body);
 			else await api.post('/api/rules', body);
@@ -63,7 +65,7 @@
 	const chip = (on: boolean) => `flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[0.8125rem] ${on ? 'border-primary bg-primary-soft' : 'border-border'}`;
 </script>
 
-<Dialog bind:open title={rule ? 'Edit rule' : 'Add a rule'} description="Alerts about monitors that match go to these channels. Leave a part empty to match anything." width="max-w-2xl">
+<Dialog bind:open title={rule ? 'Edit rule' : 'Add a rule'} description="Alerts about monitors that match go to these channels, and remind on this schedule. Leave a part empty to match anything." width="max-w-2xl">
 	<form id="rule-form" class="space-y-5" onsubmit={save}>
 		<div>
 			<label class="label" for="r-name">Name</label>
@@ -100,6 +102,11 @@
 				{#each channels as c (c.id)}<label class={chip(channelIds.includes(c.id))}><input type="checkbox" class="accent-[var(--color-primary)]" checked={channelIds.includes(c.id)} onchange={() => (channelIds = toggle(channelIds, c.id))} />{c.name}<span class="text-xs text-muted-foreground">{CHANNEL_LABEL[c.kind]}</span></label>{:else}<p class="text-xs text-muted-foreground">Add a channel first.</p>{/each}
 			</div>
 		</div>
+		<div>
+			<label class="label" for="r-remind">Remind while down</label>
+			<div class="relative max-w-56"><input id="r-remind" class="input pr-20" inputmode="numeric" placeholder="the default" bind:value={reminderMin} /><span class="pointer-events-none absolute top-2 right-3 text-xs text-muted-foreground">minutes</span></div>
+			<p class="mt-1 text-xs text-muted-foreground">Blank: the default in Settings. 0: never. When several rules match, the most frequent wins; a monitor can still set its own.</p>
+		</div>
 		<div class="divide-y divide-border rounded-lg border border-border">
 			<div class="flex items-center justify-between gap-4 p-3">
 				<span>
@@ -113,6 +120,6 @@
 	</form>
 	{#snippet footer()}
 		<button type="button" class="btn btn-ghost" onclick={() => (open = false)}>Cancel</button>
-		<button class="btn btn-primary" form="rule-form" disabled={saving || !channelIds.length}>{#if saving}<LoaderCircle class="animate-spin" />{/if}Save rule</button>
+		<button class="btn btn-primary" form="rule-form" disabled={saving || (!channelIds.length && (exclusive || reminderMin.trim() === ''))}>{#if saving}<LoaderCircle class="animate-spin" />{/if}Save rule</button>
 	{/snippet}
 </Dialog>

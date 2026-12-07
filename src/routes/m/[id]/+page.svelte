@@ -230,7 +230,7 @@
 
 				<section class="card p-5">
 					<h2 class="flex items-center gap-2 text-[0.9375rem] font-semibold tracking-tight"><BellRing class="size-4 text-primary" />Notifies</h2>
-					<p class="mt-0.5 text-xs text-muted-foreground">{m.config.channels ? 'Its own channels.' : 'From the default channels and rules.'}</p>
+					<p class="mt-0.5 text-xs text-muted-foreground">{m.config.channels ? 'Its own channels.' : 'From the default channels and rules.'} {data.remindMin ? `Reminds every ${span(data.remindMin * 60)} while down.` : 'No reminders while down.'}</p>
 					<div class="mt-3 flex flex-wrap gap-1.5">
 						{#each data.notifies as c (c.id)}
 							<span class="badge">{c.name}<span class="text-muted-foreground/70">{CHANNEL_LABEL[c.kind]}</span></span>

@@ -7,7 +7,7 @@
  */
 import type { Channel, Monitor } from '#lib/types.ts';
 import { projectOf } from '#lib/monitors.ts';
-import { channelsFor } from '#lib/routing.ts';
+import { channelsFor, reminderFor } from '#lib/routing.ts';
 import { getChannelSecrets, getKv, getSettings, listChannels, listMonitors, listRules, logActivity, setChannelResult, setKv, setNotified } from '../store.ts';
 import { sendTo } from './channels.ts';
 import { compose, duration, type Alert } from './message.ts';
@@ -129,10 +129,11 @@ export async function sendTest(channel: Channel, secrets = getChannelSecrets(cha
 export async function sweep() {
 	const s = getSettings();
 	const now = Date.now();
+	const rules = listRules();
 	const items: { alert: Alert; monitor: Monitor }[] = [];
 	for (const m of listMonitors()) {
 		if (!m.enabled) continue;
-		const every = m.reminderMin ?? s.reminderMin;
+		const every = reminderFor(m, rules, s.reminderMin);
 		if (m.status === 'down' && !m.causeId && m.notifiedAt && every > 0 && now - Date.parse(m.notifiedAt) >= every * 60_000) {
 			const since = m.statusSince ? (now - Date.parse(m.statusSince)) / 1000 : null;
 			items.push({ monitor: m, alert: { kind: 'reminder', monitor: m, message: m.lastMessage ?? '', durationS: since, affected: [] } });

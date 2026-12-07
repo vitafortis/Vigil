@@ -174,7 +174,8 @@ function db(): DatabaseSync {
 			channel_ids TEXT NOT NULL DEFAULT '[]',
 			exclusive INTEGER NOT NULL DEFAULT 0,
 			enabled INTEGER NOT NULL DEFAULT 1,
-			position INTEGER NOT NULL DEFAULT 0
+			position INTEGER NOT NULL DEFAULT 0,
+			reminder_min INTEGER
 		);
 
 		CREATE TABLE IF NOT EXISTS maintenance (
@@ -213,8 +214,15 @@ function db(): DatabaseSync {
 		);
 		CREATE INDEX IF NOT EXISTS activity_at ON activity(at);
 	`);
+	addColumn('rules', 'reminder_min', 'INTEGER');
 	moveChatWebhooks();
 	return handle;
+}
+
+/** Adds a column a newer version needs to a table an older one created. */
+function addColumn(table: string, column: string, type: string) {
+	const cols = db().prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+	if (!cols.some((c) => c.name === column)) db().exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
 }
 
 /** Slack, Discord and Teams webhook URLs used to be kept encrypted; they're plain settings now. */
@@ -932,7 +940,7 @@ export function deleteChannel(id: string): boolean {
 	return db().prepare('DELETE FROM channels WHERE id = ?').run(id).changes > 0;
 }
 
-type RuleRowDb = { id: string; name: string; match: string; channel_ids: string; exclusive: number; enabled: number; position: number };
+type RuleRowDb = { id: string; name: string; match: string; channel_ids: string; exclusive: number; enabled: number; position: number; reminder_min: number | null };
 const toRule = (r: RuleRowDb): Rule => ({
 	id: r.id,
 	name: r.name,
@@ -940,7 +948,8 @@ const toRule = (r: RuleRowDb): Rule => ({
 	channelIds: parse<string[]>(r.channel_ids, []),
 	exclusive: !!r.exclusive,
 	enabled: !!r.enabled,
-	position: r.position
+	position: r.position,
+	reminderMin: r.reminder_min
 });
 
 export function listRules(): Rule[] {
@@ -955,26 +964,28 @@ export function getRule(id: string): Rule | undefined {
 export function saveRule(input: Omit<Rule, 'id' | 'position'> & { id?: string }): Rule {
 	const d = db();
 	if (input.id && getRule(input.id)) {
-		d.prepare('UPDATE rules SET name = ?, match = ?, channel_ids = ?, exclusive = ?, enabled = ? WHERE id = ?').run(
+		d.prepare('UPDATE rules SET name = ?, match = ?, channel_ids = ?, exclusive = ?, enabled = ?, reminder_min = ? WHERE id = ?').run(
 			input.name,
 			JSON.stringify(input.match),
 			JSON.stringify(input.channelIds),
 			input.exclusive ? 1 : 0,
 			input.enabled ? 1 : 0,
+			input.reminderMin,
 			input.id
 		);
 		return getRule(input.id)!;
 	}
 	const id = randomUUID();
 	const pos = (d.prepare('SELECT COALESCE(MAX(position), 0) + 1 AS p FROM rules').get() as { p: number }).p;
-	d.prepare('INSERT INTO rules (id, name, match, channel_ids, exclusive, enabled, position) VALUES (?, ?, ?, ?, ?, ?, ?)').run(
+	d.prepare('INSERT INTO rules (id, name, match, channel_ids, exclusive, enabled, position, reminder_min) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(
 		id,
 		input.name,
 		JSON.stringify(input.match),
 		JSON.stringify(input.channelIds),
 		input.exclusive ? 1 : 0,
 		input.enabled ? 1 : 0,
-		pos
+		pos,
+		input.reminderMin
 	);
 	return getRule(id)!;
 }
