@@ -107,7 +107,7 @@
 			<div class="mb-3 flex items-center justify-between gap-3">
 				<div>
 					<h2 class="flex items-center gap-2 text-[0.9375rem] font-semibold tracking-tight"><Route class="size-4 text-primary" />Rules</h2>
-					<p class="mt-0.5 text-xs text-muted-foreground">Default channels get everything; rules add channels for some monitors, or send them only to some. A monitor can also pick its own channels.</p>
+					<p class="mt-0.5 text-xs text-muted-foreground">Default channels get everything; rules add channels for some monitors, send them only to some, or remind more or less often. A monitor can also pick its own.</p>
 				</div>
 				{#if admin && data.channels.length}<button class="btn btn-secondary btn-sm" onclick={() => ((editingRule = null), (ruleOpen = true))}><Plus />Add rule</button>{/if}
 			</div>
@@ -116,7 +116,7 @@
 					<div class="flex flex-wrap items-center gap-3 px-4 py-3 {r.enabled ? '' : 'opacity-60'}">
 						<div class="min-w-0 flex-1 basis-56">
 							<p class="text-[0.8125rem] font-medium">{r.name}{#if !r.enabled}<span class="badge ml-2">Off</span>{/if}</p>
-							<p class="mt-0.5 text-xs text-muted-foreground">{describe(r)} → {r.exclusive ? 'only ' : ''}{r.channelIds.map(channelName).join(', ')}</p>
+							<p class="mt-0.5 text-xs text-muted-foreground">{describe(r)}{#if r.channelIds.length}{' → '}{r.exclusive ? 'only ' : ''}{r.channelIds.map(channelName).join(', ')}{/if}{#if r.reminderMin != null}{' · '}{r.reminderMin ? `remind every ${span(r.reminderMin * 60)}` : 'no reminders'}{/if}</p>
 						</div>
 						{#if admin}
 							<button class="btn btn-ghost btn-icon btn-sm" title="Edit" onclick={() => ((editingRule = r), (ruleOpen = true))}><Pencil /></button>
@@ -134,7 +134,7 @@
 			<ul class="mt-2 list-disc space-y-1 pl-5 text-xs text-muted-foreground">
 				<li>A monitor is down after failing its checks a set number of times in a row (Settings: {data.settings.retries} by default), checked again every 20 seconds while it's failing.</li>
 				<li>Alerts wait {data.settings.groupSeconds} seconds, so a host going down sends one message naming it, with what's down because of it listed underneath.</li>
-				<li>{data.settings.reminderMin ? `While something stays down, a reminder every ${span(data.settings.reminderMin * 60)}.` : 'No reminders while something stays down.'} When it's back, a recovery (on channels that send them).</li>
+				<li>{data.settings.reminderMin ? `While something stays down, a reminder every ${span(data.settings.reminderMin * 60)}` : 'No reminders while something stays down'}{data.rules.some((r) => r.enabled && r.reminderMin != null) ? ', unless a rule says otherwise.' : '.'} When it's back, a recovery (on channels that send them).</li>
 				<li>Certificates: a warning 14 days before one expires (per monitor), then at 7, 3 and 1 days.</li>
 			</ul>
 			{#if admin}<a class="mt-3 inline-block text-xs font-medium text-primary hover:underline" href="/settings">Change these in Settings →</a>{/if}

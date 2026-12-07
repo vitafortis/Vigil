@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { causeOf, nextState, projectState, type Prev } from '../src/lib/server/state.ts';
 import { activeRange, covers, nextStart } from '../src/lib/maintenance.ts';
-import { channelsFor, ruleMatches } from '../src/lib/routing.ts';
+import { channelsFor, reminderFor, ruleMatches } from '../src/lib/routing.ts';
 import { jsonAt, statusAccepted } from '../src/lib/server/checks/http.ts';
 import { pingTime } from '../src/lib/server/checks/net.ts';
 import { containerHealth } from '../src/lib/server/sources/arcane.ts';
@@ -99,7 +99,7 @@ test('maintenance windows: once, daily across midnight, weekly', () => {
 });
 
 const ch = (id: string, isDefault: boolean): Channel => ({ id, name: id, kind: 'slack', config: {}, secrets: [], enabled: true, isDefault, sendRecovery: true, lastSentAt: null, lastError: null, createdAt: '' });
-const rule = (r: Partial<Rule>): Rule => ({ id: 'r', name: 'r', match: { sourceIds: [], kinds: [], tags: [], names: [] }, channelIds: [], exclusive: false, enabled: true, position: 0, ...r });
+const rule = (r: Partial<Rule>): Rule => ({ id: 'r', name: 'r', match: { sourceIds: [], kinds: [], tags: [], names: [] }, channelIds: [], exclusive: false, enabled: true, position: 0, reminderMin: null, ...r });
 
 test('routing: defaults, extra rules, only-rules and a monitor of its own', () => {
 	const channels = [ch('slack', true), ch('sms', false), ch('email', false)];
@@ -111,6 +111,19 @@ test('routing: defaults, extra rules, only-rules and a monitor of its own', () =
 	assert.deepEqual(channelsFor(m, [sms, only], channels).map((c) => c.id), ['email']);
 	assert.deepEqual(channelsFor({ ...m, config: { channels: ['sms'] } }, [only], channels).map((c) => c.id), ['sms']);
 	assert.equal(ruleMatches(rule({ match: { sourceIds: ['other'], kinds: [], tags: [], names: [] } }), m), false);
+});
+
+test('reminders: own setting, then the most frequent rule, then the default', () => {
+	const m = { name: 'db', kind: 'arcane-container' as const, sourceId: 's1', tags: ['critical'], reminderMin: null };
+	const tagged = (tag: string, reminderMin: number | null) => rule({ match: { sourceIds: [], kinds: [], tags: [tag], names: [] }, reminderMin });
+	assert.equal(reminderFor(m, [], 60), 60);
+	assert.equal(reminderFor(m, [tagged('critical', 5), tagged('critical', 15)], 60), 5);
+	assert.equal(reminderFor(m, [tagged('important', 15)], 60), 60);
+	assert.equal(reminderFor(m, [tagged('critical', null)], 60), 60);
+	assert.equal(reminderFor(m, [tagged('critical', 0), tagged('critical', 30)], 60), 30);
+	assert.equal(reminderFor(m, [tagged('critical', 0)], 60), 0);
+	assert.equal(reminderFor(m, [{ ...tagged('critical', 5), enabled: false }], 60), 60);
+	assert.equal(reminderFor({ ...m, reminderMin: 120 }, [tagged('critical', 5)], 60), 120);
 });
 
 test('status code specs', () => {

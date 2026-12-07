@@ -8,7 +8,9 @@
 	import { api, errorMessage } from '#lib/client/api.ts';
 	import { toast } from '#lib/client/state.svelte.ts';
 	import { CHANNEL_LABEL, KIND_LABEL } from '#lib/monitors.ts';
-	import type { Channel, Monitor, MonitorKind, Settings } from '#lib/types.ts';
+	import { reminderFor } from '#lib/routing.ts';
+	import { span } from '#lib/client/format.ts';
+	import type { Channel, Monitor, MonitorKind, Rule, Settings } from '#lib/types.ts';
 
 	let {
 		open = $bindable(false),
@@ -24,7 +26,8 @@
 		/** For "depends on". */
 		monitors: Pick<Monitor, 'id' | 'name' | 'kind'>[];
 		channels: Pick<Channel, 'id' | 'name' | 'kind' | 'isDefault'>[];
-		defaults: Pick<Settings, 'intervalS' | 'retries' | 'timeoutS' | 'reminderMin'>;
+		/** Settings' defaults, and the rules (which can set reminders). */
+		defaults: Pick<Settings, 'intervalS' | 'retries' | 'timeoutS' | 'reminderMin'> & { rules: Rule[] };
 		onsaved?: (m: Monitor) => void;
 	} = $props();
 
@@ -124,6 +127,10 @@
 
 	const discovered = $derived(!!monitor?.discovered);
 	const httpish = $derived(f.kind === 'http' || f.kind === 'pangolin-resource');
+	/** What a blank reminder means for this monitor: its rules' or the default. */
+	const ruleReminder = $derived(
+		reminderFor({ name: f.name, kind: f.kind, sourceId: monitor?.sourceId ?? null, tags: f.tags.split(',').map((t) => t.trim()).filter(Boolean), reminderMin: null }, defaults.rules, defaults.reminderMin)
+	);
 
 	function payload() {
 		const headers = Object.fromEntries(
@@ -357,7 +364,7 @@
 			</div>
 			<div>
 				<label class="label" for="m-rem">Remind (min)</label>
-				<input id="m-rem" class="input" inputmode="numeric" placeholder={defaults.reminderMin ? String(defaults.reminderMin) : 'never'} bind:value={f.reminderMin} />
+				<input id="m-rem" class="input" inputmode="numeric" placeholder={ruleReminder ? String(ruleReminder) : 'never'} title={ruleReminder ? `Blank: every ${span(ruleReminder * 60)}, from Settings and rules` : 'Blank: never, from Settings and rules'} bind:value={f.reminderMin} />
 			</div>
 		</div>
 

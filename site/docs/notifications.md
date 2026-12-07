@@ -57,6 +57,16 @@ Leave a part empty to match anything. Some examples:
 
 The monitor page lists which channels its alerts go to.
 
+## Reminders
+
+While something stays down, Vigil reminds you: every 4 hours unless you change **Settings → Remind while down**. A rule can set its own reminder for the monitors it matches, so the default can be quiet while what matters is loud:
+
+- Settings: remind every **60** minutes.
+- A rule *tagged critical → remind every 5 minutes*.
+- A rule *tagged important → remind every 15 minutes*.
+
+A rule can set a reminder without adding channels. When several rules match, the most frequent reminder wins (0, never, only when every matching rule says so). A monitor's own **Remind** setting wins over rules. The monitor page shows how often it will remind.
+
 ## One message per outage
 
 Suppose the server running Arcane and Newt goes down. Vigil's message looks like this:
