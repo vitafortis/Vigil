@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import { untrack } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
 	import { LoaderCircle, Pencil, Plug, Plus, RefreshCw, Trash2 } from '@lucide/svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
@@ -17,6 +18,13 @@
 
 	let open = $state(page.url.searchParams.has('add'));
 	let editing = $state<Source | null>(null);
+	// The sidebar's and Monitors page's gear: /connections?edit=<id> opens that connection's settings.
+	let opened: string | null = null;
+	$effect(() => {
+		const id = page.url.searchParams.get('edit');
+		const s = id && id !== opened ? data.sources.find((x) => x.id === id) : null;
+		if (s) untrack(() => ((opened = s.id), edit(s)));
+	});
 	let syncing = $state<string | null>(null);
 
 	function edit(s: Source | null) {

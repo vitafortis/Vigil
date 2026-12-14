@@ -448,7 +448,7 @@ const SOURCE_SELECT = `
 	SELECT s.*,
 		(SELECT id FROM monitors m WHERE m.source_id = s.id AND m.kind = 'connection') AS monitor_id,
 		(SELECT COUNT(*) FROM monitors m WHERE m.source_id = s.id AND m.kind != 'connection' AND m.enabled = 1 AND m.gone_at IS NULL) AS n_monitors,
-		(SELECT COUNT(*) FROM monitors m WHERE m.source_id = s.id AND m.status = 'down' AND m.enabled = 1) AS n_down,
+		(SELECT COUNT(*) FROM monitors m WHERE m.source_id = s.id AND m.status = 'down' AND m.enabled = 1 AND m.gone_at IS NULL AND m.cause_id IS NULL) AS n_down,
 		(SELECT COUNT(*) FROM monitors m WHERE m.source_id = s.id AND m.enabled = 0 AND m.ignored = 0 AND m.gone_at IS NULL) AS n_waiting,
 		(SELECT COUNT(*) FROM monitors m WHERE m.source_id = s.id AND m.ignored = 1) AS n_ignored
 	FROM sources s`;
