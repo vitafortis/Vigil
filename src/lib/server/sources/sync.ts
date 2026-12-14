@@ -103,6 +103,8 @@ class Discovery {
 	connectionId: string | null = null;
 	/** Groups (project external ids) whose members are deleted once gone. */
 	forget = new Set<string>();
+	/** Leftovers that aren't worth a monitor; any they had is deleted. */
+	drop = new Set<string>();
 
 	source: Source;
 	constructor(source: Source) {
@@ -169,6 +171,10 @@ class Discovery {
 	finish(): Omit<SyncResult, 'error'> {
 		let gone = 0;
 		for (const [ext, m] of this.existing) {
+			if (this.drop.has(ext)) {
+				deleteMonitor(m.id);
+				continue;
+			}
 			if (this.seen.has(ext) || m.goneAt) continue;
 			if ((m.kind === 'arcane-container' || m.kind === 'arcane-project') && !this.listedScopes.has(ext.split(':')[1] ?? '')) continue;
 			const group = projectOf(m);
@@ -279,7 +285,12 @@ async function syncArcane(ctx: Discovery, client: ArcaneClient) {
 			ctx.items.set(envExt, { ok: true, message: `Online · ${containers.filter((c) => c.state === 'running').length}/${containers.length} running` });
 			ctx.listedScopes.add(String(env.id));
 			const skipProjects = cfg.exclude.filter((p) => /^\s*project:/i.test(p));
+			const names = new Set(containers.map(containerName));
 			const watched = containers.filter((c) => {
+				if (isLeftover(c, names)) {
+					ctx.drop.add(`ctr:${env.id}:${containerName(c)}`);
+					return false;
+				}
 				const labels = c.labels ?? {};
 				const project = labels['com.docker.compose.project'];
 				return labels['vigil.ignore'] !== 'true' && !anyGlob(cfg.exclude, containerName(c)) && !(project && anyGlob(skipProjects, `project:${project}`));
@@ -404,6 +415,15 @@ function containerIndex(): ContainerRef[] {
  * (Newt in the same Docker network), else by published port when the target is a host address
  * and exactly one container publishes it.
  */
+/**
+ * Compose renames a container to `<12 hex>_<name>` while it recreates it; when that fails, the
+ * renamed one stays behind, never started. It isn't down, it's debris: `docker rm` it.
+ */
+export function isLeftover(c: ArcaneContainer, names: Set<string>): boolean {
+	const m = /^[0-9a-f]{12}_(.+)$/.exec(containerName(c));
+	return !!m && c.state !== 'running' && names.has(m[1]);
+}
+
 export function matchContainers(containers: ContainerRef[], ip: string, port: number): string[] {
 	const host = ip.trim().toLowerCase();
 	const named = containers.filter((c) => c.addresses.has(host));

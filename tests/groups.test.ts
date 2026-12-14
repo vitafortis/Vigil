@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { groupOf, syncSource } from '../src/lib/server/sources/sync.ts';
+import { groupOf, isLeftover, syncSource } from '../src/lib/server/sources/sync.ts';
 import { setWatching } from '../src/lib/server/watch.ts';
 import { createSource, getMonitor, listMonitors } from '../src/lib/server/store.ts';
 
@@ -32,6 +32,16 @@ test('groupOf: label, then the first rule that matches, then the compose project
 	assert.equal(groupOf(rules, ctr('x', 'busybox', { 'com.docker.compose.project': 'immich' }))?.name, 'immich');
 	assert.equal(groupOf(rules, ctr('x', 'busybox', { 'com.docker.compose.project': 'immich' }))?.rule, null);
 	assert.equal(groupOf(rules, ctr('worker-1', 'busybox', { 'vigil.group': 'Batch' }))?.name, 'Batch', 'the label wins');
+});
+
+test('leftovers from a failed recreate are skipped, not down', () => {
+	const live = ctr('octo-modern', 'octo');
+	const left = { ...ctr('8cfb7968bbcc_octo-modern', 'octo'), state: 'created', status: 'Created' };
+	const names = new Set(['octo-modern', '8cfb7968bbcc_octo-modern']);
+	assert.ok(isLeftover(left, names));
+	assert.ok(!isLeftover(live, names));
+	assert.ok(!isLeftover({ ...left, state: 'running' }, names), 'a running one is real');
+	assert.ok(!isLeftover(left, new Set(['8cfb7968bbcc_octo-modern'])), 'only beside the container it replaced');
 });
 
 test('grouping rules: one row for changing sessions, watched and forgotten with their group', async (t) => {

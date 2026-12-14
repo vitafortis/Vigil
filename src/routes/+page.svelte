@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { goto, invalidateAll } from '$app/navigation';
-	import { Activity, BellOff, CalendarClock, Check, ChevronRight, EyeOff, Pause, Play, Plus, Search, Sparkles, Tag, Trash2, X } from '@lucide/svelte';
+	import { Activity, BellOff, CalendarClock, Check, ChevronRight, EyeOff, Pause, Play, Plus, Search, Settings, Sparkles, Tag, Trash2, X } from '@lucide/svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import StatusDot from '#lib/components/StatusDot.svelte';
@@ -247,6 +247,9 @@
 					<option value="">All connections</option>
 					{#each data.sources as s (s.id)}<option value={s.id}>{s.name}</option>{/each}
 				</select>
+				{#if source && session.viewer?.role === 'admin'}
+					<a class="btn btn-secondary btn-icon" href="/connections?edit={source}" title="{sourceName(source) ?? 'Connection'} settings" aria-label="{sourceName(source) ?? 'Connection'} settings"><Settings /></a>
+				{/if}
 			{/if}
 			{#if allTags.length}
 				<select class="input w-auto" value={tag} onchange={(e) => setParam('tag', e.currentTarget.value)} aria-label="Tag">

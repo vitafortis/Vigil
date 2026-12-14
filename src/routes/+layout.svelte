@@ -121,6 +121,8 @@
 		<div class="space-y-px">
 			{#each data.sources as s (s.id)}
 				{@const tone = s.syncing ? 'pip-primary animate-pulse' : s.status === 'error' || s.counts.down ? 'pip-danger' : s.status === 'ok' ? 'pip-success' : ''}
+				{@const gear = !compact && data.viewer?.role === 'admin'}
+				<div class="group relative">
 				<a
 					href="/?source={s.id}"
 					title={compact ? s.name : s.status === 'error' ? `Can't reach ${s.name}` : `${s.counts.monitors} watched${s.counts.waiting ? `, ${s.counts.waiting} new` : ''}`}
@@ -129,11 +131,15 @@
 					<span class="grid size-4 shrink-0 place-items-center"><span class="pip size-2 {tone}"></span></span>
 					{#if !compact}
 						<span class="flex-1 truncate">{s.name}</span>
-						{#if s.status === 'error'}<span class="text-xs text-danger">offline</span>
-						{:else if s.counts.down}<span class="text-xs font-medium text-danger tabular-nums">{s.counts.down} down</span>
-						{:else if s.counts.waiting}<span class="text-xs text-primary tabular-nums">{s.counts.waiting} new</span>{/if}
+						{#if s.status === 'error'}<span class="{gear ? 'group-hover:invisible group-has-focus-visible:invisible' : ''} text-xs text-danger">offline</span>
+						{:else if s.counts.down}<span class="{gear ? 'group-hover:invisible group-has-focus-visible:invisible' : ''} text-xs font-medium text-danger tabular-nums">{s.counts.down} down</span>
+						{:else if s.counts.waiting}<span class="{gear ? 'group-hover:invisible group-has-focus-visible:invisible' : ''} text-xs text-primary tabular-nums">{s.counts.waiting} new</span>{/if}
 					{/if}
 				</a>
+				{#if gear}
+					<a href="/connections?edit={s.id}" class="absolute top-1.5 right-1.5 grid size-5 place-items-center rounded text-muted-foreground opacity-0 group-hover:opacity-100 hover:bg-accent hover:text-foreground focus-visible:opacity-100" title="{s.name} settings" aria-label="{s.name} settings"><Settings class="size-3.5" /></a>
+				{/if}
+				</div>
 			{:else}
 				{#if !compact && data.viewer?.role === 'admin'}
 					<a href="/connections?add" class="mx-2.5 mt-1 block text-xs text-muted-foreground hover:text-foreground">Connect Pangolin or Arcane to find what to watch. <span class="text-primary">Add one →</span></a>
